@@ -185,8 +185,8 @@ test('외신 rows stay in 외신 and also join the tab and 소분류 of their ru
   root.querySelector('[data-gnw-sub="제품"]').click();
   assert.deepEqual(ids(), ['wire:2']);
   root.querySelector('[data-gnw-cat="전체"]').click();
-  root.querySelector('[data-gnw-sub="지표"]').click();
-  assert.deepEqual(ids(), ['wire:1']);
+  assert.equal(root.querySelectorAll('[data-gnw-sub]').length,0);
+  assert.deepEqual(ids(),['wire:1','wire:2','wire:3','wire:4','wire:5','wire:6']);
   root.querySelector('[data-gnw-cat="업종"]').click();
   assert.deepEqual(ids(), []);
 });
@@ -1425,12 +1425,10 @@ test('switching tabs never cuts the list to five articles', async (t) => {
 test('시장 shows its 소분류 and maps older macro categories into them', async (t) => {
   const { root } = await widget(t);
   root.querySelector('[data-gnw-cat="시장"]').click();
-  // Both parts of the shared middle-filter block remain enabled without duplicated labels.
+  // Only the selected market middle filters remain, without duplicate labels.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
-  assert.equal(subs.length, 22);
-  assert.equal(new Set(subs).size,22);
-  assert.ok(subs.includes('일정') && subs.includes('왜 올랐어?') && subs.includes('지표'));
-  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 22);
+  assert.deepEqual(subs,['지수','가상자산','지표','금리','정책','국제','원자재']);
+  assert.equal(new Set(subs).size,subs.length);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-sub="금리"]').click();
@@ -1439,11 +1437,10 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   assert.equal(titles().length, 2);
   assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
-  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 22);   // 전체 enables every 소분류
-  root.querySelector('[data-gnw-sub="지표"]').click();
-  assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
+  assert.equal(root.querySelectorAll('[data-gnw-sub]').length,0);
+  assert.ok(titles().includes('2026년 3분기 국내총생산(GDP, 2차 추정치)'));
   root.querySelector('[data-gnw-cat="업종"]').click();
-  assert.deepEqual([...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent), subs); // 섹터 also uses all common middle filters
+  assert.equal(root.querySelector('[data-gnw-taxonomy-select]'),null);
   root.querySelector('[data-gnw-cat="속보"]').click();
   assert.deepEqual(titles(), []);   // 속보 is the FinancialJuice wire only
 });
@@ -1641,7 +1638,7 @@ test('Alpaca news uses the same two-paragraph body and related-company intro lay
   root.querySelector('[data-gnw-sub="제품"]').click();
   const row=root.querySelector('[data-gnw-open="'+id+'"]');
   assert.ok(row);
-  assert.equal(row.querySelector('.gnw-title').textContent,body.replace(/\n\n/g,' '));
+  assert.equal(row.querySelector('.gnw-title').textContent,'별도 제목');
   row.click();
   assert.equal(root.querySelector('.gnw-detail-title').textContent,body);
   assert.equal(root.querySelector('.gnw-article-body'),null);
@@ -1767,7 +1764,7 @@ test('market AI keeps the compact list and preserves two paragraphs in detail', 
   root.querySelector('[data-gnw-cat="시장"]').click();
   const row=root.querySelector('[data-gnw-open="ai:market:us10y"]');
   assert.ok(row);
-  assert.equal(row.querySelector('.gnw-title').textContent,lines.join(' '));
+  assert.equal(row.querySelector('.gnw-title').textContent,lines[0]);
   assert.equal(row.querySelector('.gnw-title').classList.contains('gnw-market-paragraphs'),false);
   row.click();
   assert.equal(root.querySelector('.gnw-detail-title').textContent,lines.join('\n\n'));
@@ -2050,22 +2047,17 @@ test('sector and theme tabs list only our own sector news, not stock or wire new
     source: '개미지티피', related_sectors: ['반도체'], related_themes: ['메모리 반도체'] }]);
   const ids = () => [...root.querySelectorAll('[data-gnw-open]')].map(el => el.dataset.gnwOpen).sort();
   const filter = () => root.querySelector('[data-gnw-taxonomy-select]');
-  const select = value => { const el = filter(); el.value = value; el.dispatchEvent(new w.Event('change',{bubbles:true})); };
   root.querySelector('[data-gnw-cat="업종"]').click();
   assert.deepEqual(ids(), ['tax:legacy','tax:sector']);
-  assert.deepEqual([...filter().options].map(el => el.value), ['', '반도체']);
-  select('반도체');
-  assert.deepEqual(ids(), ['tax:sector']);
+  assert.equal(filter(),null);
   root.querySelector('[data-gnw-cat="테마"]').click();
   assert.deepEqual(ids(), ['tax:sector']);
-  assert.deepEqual([...filter().options].map(el => el.value), ['', '메모리 반도체']);
-  select('메모리 반도체');
-  assert.deepEqual(ids(), ['tax:sector']);
+  assert.equal(filter(),null);
   root.querySelector('[data-gnw-open="tax:sector"]').click();
   assert.match(root.textContent, /관련 섹터.*반도체/s);
   assert.match(root.textContent, /관련 업종.*메모리 반도체/s);
   root.querySelector('[data-gnw-back]').click();
-  assert.equal(filter().value, '메모리 반도체');
+  assert.equal(filter(),null);
   // Stock and wire news keep their labels and stay in their own tabs.
   root.querySelector('[data-gnw-cat="종목"]').click();
   assert.deepEqual(ids(), ['tax:analyst','tax:normalized','tax:own']);
@@ -2078,7 +2070,7 @@ test('sector and theme tabs list only our own sector news, not stock or wire new
   root.querySelector('[data-gnw-cat="테마"]').click();
   loader.newsItems = () => [];
   w.dispatchEvent(new w.Event('gaemi:us-news-ai'));
-  assert.equal(filter().value, '');
+  assert.equal(filter(),null);
   assert.deepEqual(ids(), []);
 });
 
@@ -2262,7 +2254,7 @@ test('published Korean popularity news has compact list text but full separated 
   root.querySelector('[data-gnw-cat="종목"]').click();
   const button=root.querySelector('[data-gnw-open="macro:kr-popular-fixture"]');
   assert.ok(button,'the stock list contains the published article');
-  assert.equal(button.querySelector('.gnw-title').textContent,body.replace('\n\n',' '));
+  assert.equal(button.querySelector('.gnw-title').textContent,row.title);
   assert.equal(button.querySelector('.gnw-kr-popular-paragraphs'),null);
   button.click();
   assert.equal(root.querySelector('.gnw-detail-title.gnw-kr-popular-paragraphs').textContent,body);
@@ -2726,8 +2718,8 @@ test('one 일정 filter serves macro, Fed and company schedules while releases s
   const ids=()=>[...root.querySelectorAll('[data-gnw-open]')].map(x=>x.dataset.gnwOpen).sort();
   const cat=name=>root.querySelector('[data-gnw-cat="'+name+'"]').click();
   const sub=name=>root.querySelector('[data-gnw-sub="'+name+'"]').click();
-  cat('전체'); sub('일정');
-  assert.deepEqual(ids(),['schedule:aal','schedule:claims','schedule:fed','schedule:pair']);
+  cat('전체');assert.equal(root.querySelectorAll('[data-gnw-sub]').length,0);
+  assert.deepEqual(ids(),['release:claims','release:fed','schedule:aal','schedule:claims','schedule:fed','schedule:pair']);
   cat('시장'); sub('일정');
   assert.deepEqual(ids(),['schedule:claims','schedule:fed','schedule:pair']);
   assert.equal(root.querySelectorAll('[data-gnw-sub="일정"]').length,1);
@@ -2759,8 +2751,8 @@ test('directional analyses have why subcategories while preserving source data, 
   assert.deepEqual(ids(),['ai:market:gold','ai:market:krclose']);
   cat('시장');sub('지수');
   assert.deepEqual(ids(),['ai:market:usclose']);
-  cat('전체');sub('왜 올랐어?');
-  assert.deepEqual(ids(),['ai:market:nasdaq','ai:market:sox']);
+  cat('전체');assert.equal(root.querySelectorAll('[data-gnw-sub]').length,0);
+  assert.ok(ids().includes('ai:market:nasdaq')&&ids().includes('ai:market:sox'));
   cat('업종');sub('왜 올랐어?');
   assert.deepEqual(ids(),['ai:market:sox']);
   const nasdaq=w.GaemiGTPUsNewsAi.newsItems().find(x=>x.ai.asset==='nasdaq');
@@ -2775,7 +2767,7 @@ test('directional analyses have why subcategories while preserving source data, 
 });
 
 
-test('every main tab exposes the identical enabled middle filters; taxonomy remains an independent selector',async t=>{
+test('only selected category exposes applicable middle filters; sector and industry remove dropdown',async t=>{
   const {w,root}=await widget(t);
   const loader=w.GaemiGTPUsMacroNews,now=new Date().toISOString(),base={source:'개미지티피',published_at:now,issues:['테스트']};
   const rows=[
@@ -2787,27 +2779,25 @@ test('every main tab exposes the identical enabled middle filters; taxonomy rema
   ];
   loader.newsItems=()=>rows;w.GaemiGTPNewsWidget.setItems([]);
   const buttons=()=>[...root.querySelectorAll('[data-gnw-sub]')];
-  const expected=buttons().map(b=>b.dataset.gnwSub);
+  const cat=name=>root.querySelector('[data-gnw-cat="'+name+'"]').click();
+  const list=()=>buttons().map(b=>b.dataset.gnwSub);
   for(const main of ['전체','속보','시장','종목','업종','테마']){
-    root.querySelector('[data-gnw-cat="'+main+'"]').click();
-    assert.deepEqual(buttons().map(b=>b.dataset.gnwSub),expected,main+' same common categories');
-    assert.equal(new Set(expected).size,expected.length);
-    assert.ok(buttons().every(b=>!b.disabled),main+' no disabled filter');
-    assert.equal(Boolean(root.querySelector('[data-gnw-taxonomy-select]')),['업종','테마'].includes(main));
+    cat(main);assert.equal(new Set(list()).size,list().length);
+    assert.ok(buttons().every(b=>!b.disabled));assert.equal(root.querySelector('[data-gnw-taxonomy-select]'),null);
+    if(main==='전체')assert.deepEqual(list(),[]);
+    if(main==='시장')assert.ok(list().includes('지표')&&!list().includes('제품'));
+    if(main==='종목')assert.ok(list().includes('제품')&&!list().includes('지표'));
   }
   const ids=()=>[...root.querySelectorAll('[data-gnw-open]')].map(el=>el.dataset.gnwOpen).sort();
-  const select=v=>{const el=root.querySelector('[data-gnw-taxonomy-select]');el.value=v;el.dispatchEvent(new w.Event('change',{bubbles:true}));};
-  root.querySelector('[data-gnw-cat="업종"]').click();
+  cat('업종');
   assert.deepEqual(ids(),['check:product-sector','check:up-sector']);
   root.querySelector('[data-gnw-sub="제품"]').click();
-  assert.deepEqual(ids(),['check:product-sector']);select('보안');
   assert.deepEqual(ids(),['check:product-sector']);
-  root.querySelector('[data-gnw-cat="테마"]').click();
+  cat('테마');
   assert.deepEqual(ids(),['check:theme-down','check:theme-plain','check:theme-up']);
   root.querySelector('[data-gnw-sub="왜 올랐어?"]').click();
   assert.deepEqual(ids(),['check:theme-up']);
-  select('배터리');assert.deepEqual(ids(),[]);
-  select('');root.querySelector('[data-gnw-sub="왜 하락했어?"]').click();
+  root.querySelector('[data-gnw-sub="왜 하락했어?"]').click();
   assert.deepEqual(ids(),['check:theme-down']);
   assert.ok(w.GaemiGTPNewsWidget.categoriesOf(rows[2]).includes('왜 올랐어?'));
   assert.ok(!w.GaemiGTPNewsWidget.categoriesOf(rows[3]).includes('왜 올랐어?'));
@@ -2851,4 +2841,69 @@ test('live voice updates the same text-only pop for markets, stocks, sectors and
  root.querySelector('[data-gnw-broadcast]').click();
  await new Promise(r=>setTimeout(r,30));
  assert.equal(pop().hidden,true,'stop clears immediately');
+});
+
+test('selected repeat reads only exact chosen articles, in feed order, ignoring new arrivals',async t=>{
+ const {root,w}=await widget(t,{ok:true,items:[]},'broadcast');
+ const now=Date.now(),make=(id,name,ms)=>({id,title:name,body:name,summary:name,source:'개미지티피',category:'제품',published_at:new Date(now-ms).toISOString(),tickers:['NVDA']});
+ const alpha=make('chosen-a','선택한 첫 기사',1000),beta=make('unchosen','선택하지 않은 기사',2000),gamma=make('chosen-c','선택한 둘째 기사',3000);
+ let source=[alpha,beta,gamma];w.GaemiGTPUsNewsAi.newsItems=()=>[];w.GaemiGTPUsMacroNews.newsItems=()=>source;
+ w.GaemiGTPNewsWidget.setItems([]);
+ const toggle=id=>[...root.querySelectorAll('[data-gnw-select]')].find(b=>JSON.parse(b.dataset.gnwSelect)[0]===id).click();
+ toggle('chosen-c');toggle('chosen-a');
+ assert.match(root.querySelector('.gnw-replay-selection').textContent,/선택 2건/);
+ assert.equal(root.querySelectorAll('[data-gnw-select][aria-pressed="true"]').length,2);
+ const calls=[],old=w.fetch;let endFirst;
+ w.fetch=async(url,options={})=>{
+   if(url==='http://127.0.0.1:7788/v1/health')return {ok:true,json:async()=>({status:'ok'})};
+   if(url==='http://127.0.0.1:7788/v1/tts'){calls.push(JSON.parse(options.body).text);return {ok:true,blob:async()=>new w.Blob(['RIFF'],{type:'audio/wav'})};}
+   return old(url,options);
+ };
+ w.URL.createObjectURL=()=> 'blob:selected';w.URL.revokeObjectURL=()=>{};
+ w.Audio=class {constructor(){this.listeners={};}addEventListener(name,fn){this.listeners[name]=fn;}play(){if(calls.length===1)endFirst=this.listeners.ended;else queueMicrotask(()=>this.listeners.ended?.());return Promise.resolve();}pause(){}};
+ root.querySelector('[data-gnw-broadcast]').click();await new Promise(r=>setTimeout(r,140));
+ assert.equal(calls.length,1);assert.match(calls[0],/선택한 첫 기사/);assert.equal(typeof endFirst,'function');
+ source=[make('incoming','새로 도착한 미선택 기사',500),...source];w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai'));
+ assert.equal(calls.length,1);endFirst();await new Promise(r=>setTimeout(r,140));
+ assert.equal(calls.length,2);assert.match(calls[1],/선택한 둘째 기사/);
+ await new Promise(r=>setTimeout(r,3250));
+ assert.ok(calls.length>=4);assert.match(calls[2],/선택한 첫 기사/);assert.match(calls[3],/선택한 둘째 기사/);
+ assert.ok(calls.every(x=>!x.includes('선택하지 않은 기사')&&!x.includes('미선택 기사')));
+ root.querySelector('[data-gnw-broadcast]').click();
+ root.querySelector('[data-gnw-clear-selection]').click();
+ assert.equal(root.querySelector('.gnw-replay-selection'),null);
+});
+
+test('news widget flows unchanged headline and canonical article labels after time, category, mark and name',async t=>{
+ const {root,w}=await widget(t,{ok:true,items:[]});
+ w.eval(read('frontend/js/ticker-marks.js'));
+ const title='엔비디아 수요 증가와 공급 계약을 설명하는 실제 긴 기사 제목';
+ const row={id:'ordered-row',source:'개미지티피',category:'계약',title,stock_name:'엔비디아',tickers:['NVDA'],published_at:'2027-01-02T00:11:00Z',related_classifications:{sectors:['정보기술'],industries:['반도체']},stock_classifications:[{symbol:'NVDA',sector:'금융',industry:'틀린 소속'}]};
+ w.GaemiGTPNewsWidget.setItems([row,{id:'no-time',source:'개미지티피',category:'경제',title:'시장 일반 소식'}]);
+ const heading=root.querySelector('[data-gnw-open="ordered-row"] .gnw-list-heading');
+ assert.deepEqual([...heading.children].map(x=>x.className),['gnw-list-time','gnw-list-category','gnw-list-mark','gnw-list-subject','gnw-title','gnw-list-sector','gnw-list-industry']);
+ assert.equal(heading.querySelector('.gnw-list-time').textContent,'09:11');
+ assert.equal(heading.querySelector('.gnw-list-category').textContent,'계약');
+ assert.equal(heading.querySelector('.gnw-title').textContent,title);
+ assert.equal(heading.querySelector('.gnw-list-sector').textContent,'정보기술');
+ assert.equal(heading.querySelector('.gnw-list-industry').textContent,'반도체');
+ assert.doesNotMatch(heading.textContent,/틀린 소속|금융/);
+ const missing=root.querySelector('[data-gnw-open="no-time"]');
+ assert.equal(missing.querySelector('.gnw-list-time'),null);assert.equal(missing.querySelector('.gnw-list-mark'),null);
+ assert.equal(root.querySelectorAll('[data-gnw-cat]').length,6);assert.equal(root.querySelectorAll('[data-gnw-sub]').length,0);
+});
+
+
+test('wire middle filters preserve saved rule categories even in directly supplied feed rows',async t=>{
+ const {root,w}=await widget(t);
+ const now=new Date().toISOString();
+ w.GaemiGTPNewsWidget.setItems([
+ {id:'wire-policy',source:'FinancialJuice',category:'속보',rule_category:'정책',title:'정책 소식',published_at:now},
+ {id:'wire-rates',source:'FinancialJuice',category:'속보',rule_category:'연준·금리',title:'금리 소식',published_at:now}
+ ]);
+ root.querySelector('[data-gnw-cat="속보"]').click();
+ assert.deepEqual([...root.querySelectorAll('[data-gnw-sub]')].map(x=>x.dataset.gnwSub),['금리','정책']);
+ root.querySelector('[data-gnw-sub="금리"]').click();
+ assert.ok(root.querySelector('[data-gnw-open="wire-rates"]'));
+ assert.equal(root.querySelector('[data-gnw-open="wire-policy"]'),null);
 });

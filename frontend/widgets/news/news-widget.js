@@ -80,6 +80,8 @@
   let selected = '전체';
   let sub = '';
   let taxonomySelection = '';
+  const replaySelection = new Map();
+  const replayRef = item => JSON.stringify([String(item?.id||''),String(item?.published_at||'')]);
   let detailId = null;
   let visible = Number.MAX_SAFE_INTEGER;
   const escape = value => String(value == null ? '' : value)
@@ -140,6 +142,7 @@
     lastSpokenCategory: null, lastSpokenAt: 0,
     audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0, repeatTimer: null,
     view: { selected: '전체', sub: '', taxonomySelection: '' },
+    selectedReplay: null,
     previewing: false, previewCategory: null, previewSession: 0,
     previewController: null, previewAudio: null, previewObjectUrl: null, finishPreview: null
   };
@@ -262,6 +265,7 @@
       button.disabled = broadcast.previewing;
       button.innerHTML = broadcastIconMarkup();
     }
+    root?.querySelectorAll('[data-gnw-select],[data-gnw-clear-selection]').forEach(button=>{button.disabled=locked;});
     const singleButton = root?.querySelector('[data-gnw-editor-single]');
     if (singleButton && IS_EDITORIAL) {
       const selected = deskStory();
@@ -494,6 +498,10 @@
     const category = String(raw.category || raw.cat || '종목');
     return prepareOwnFlash({
       id: String(raw.id ?? raw.url ?? index), category,
+      rule_category: String(raw.rule_category || ''),
+      main_category: String(raw.main_category || ''),
+      sector_code: String(raw.sector_code || ''),
+      sector_name: String(raw.sector_name || ''),
       title: raw.title.trim(),
       summary: String(raw.summary || raw.description || (raw.body ? String(raw.body).slice(0,220) : '')),
       body: String(raw.article_body || raw.content || raw.body || ''),
@@ -579,22 +587,6 @@
     // 실적·투자의견 come from our own news; translated ones in these 소분류 are not shown.
     return !isBareMetric(item) && !(isForeign(item) && ['실적','투자의견'].includes(subOf(item)));
   }
-  function taxonomyOptions(field) {
-    return [...new Set([
-      ...currentItems().filter(eligibleNews), ...(ai()?.newsItems() || [])
-    ].filter(ownSectorThemeNews).flatMap(item => articleTaxonomyLabels(item,field==='related_sectors'?'sector':'industry')))].sort((a,b) => a.localeCompare(b,'ko'));
-  }
-  function taxonomyFilterMarkup() {
-    const field = taxonomyField();
-    if (!field) return '';
-    const label = tabLabel(selected);
-    const options = taxonomyOptions(field);
-    if (!options.includes(taxonomySelection)) taxonomySelection = '';
-    return `<div class="gnw-taxonomy-filter"><select data-gnw-taxonomy-select aria-label="관련 ${label} 선택">
-      <option value="">전체 ${label}</option>
-      ${options.map(name => `<option value="${escape(name)}"${name === taxonomySelection ? ' selected' : ''}>${escape(name)}</option>`).join('')}
-    </select></div>`;
-  }
   function matches(item) {
     const c=eligibleNews(item) && inCategory(item);
     const q=normalizeNewsSearch(query);
@@ -651,8 +643,8 @@
       }
     }
     const raw = String(item.time || '').trim();
-    const clock = raw.match(/(?:^|\\s)([01]?\\d|2[0-3]):([0-5]\\d)(?:\\s|$)/);
-    return clock ? clock[1].padStart(2, '0') + ':' + clock[2] : '21:00';
+    const clock = raw.match(/(?:^|\s)([01]?\d|2[0-3]):([0-5]\d)(?:\s|$)/);
+    return clock ? clock[1].padStart(2, '0') + ':' + clock[2] : '';
   }
   // Display-only: preserve generated paragraphs for market news, and separate
   // legacy two-sentence economic releases without splitting decimal numbers.
@@ -676,19 +668,57 @@
   }
   const marketParagraphClass = (item, copy) => item.source === '개미지티피'
     && mainOf(item) === '시장' && /\n\s*\n/.test(copy) ? ' gnw-market-paragraphs' : '';
+  function listIdentity(item) {
+    const marks=window.GaemiGTPTickerMarks,main=mainOf(item);
+    const symbols=[...new Set((item.tickers||[]).map(relatedSymbol).filter(s=>/^(?:[A-Z][A-Z0-9.\-]{0,14}|[0-9][A-Z0-9]{5})$/.test(s)))];
+    const market=marks?.market?.(item.ai?.asset)||(item.markets||[]).map(value=>marks?.market?.(value)).find(Boolean);
+    const named=String(item.stock_name||item.ai?.name||'').trim();
+    if((main==='시장'||main==='속보')&&market) return {mark:market,name:market.name==='국제유가'?'유가':market.name,kind:'market'};
+    if((main==='업종'||main==='테마')&&item.sector_code){
+      const mark=marks?.stock?.(item.sector_code);
+      const name=String(item.sector_name||item.theme_name||item.theme_label||'').trim();
+      return {mark,name,kind:'sector'};
+    }
+    const primary=relatedSymbol(item.ai?.symbol||'');
+    const symbol=primary&&symbols.includes(primary)?primary:symbols.length===1?symbols[0]:named?symbols.find(s=>relatedStockName(s)===named):'';
+    if(symbol){
+      const name=named||relatedStockName(symbol)||symbol;
+      return {mark:marks?.stock?.(symbol),name,kind:'stock'};
+    }
+    return {mark:null,name:named,kind:''};
+  }
+  function listMark(identity) {
+    const mark=identity.mark;
+    if(!mark?.label)return '';
+    const logo=identity.kind==='stock'?window.GaemiGTPStockMarks?.[mark.label]:null;
+    const safeColor=/^#[a-f0-9]{6}$/i.test(mark.color||'')?mark.color:'#475569';
+    const shape=logo&&typeof logo.path==='string'&&/^[a-f0-9]{6}$/i.test(logo.color||'');
+    return shape
+      ? `<span class="gnw-list-mark gnw-list-mark--logo" aria-label="${escape(mark.label)}"><svg viewBox="${escape(logo.viewBox||'0 0 24 24')}" aria-hidden="true"><path d="${escape(logo.path)}" fill="#${escape(logo.color)}"></path></svg></span>`
+      : `<span class="gnw-list-mark" aria-label="${escape(mark.label)}" style="background-color:${safeColor};font-size:${Math.max(6,Math.min(10,32/String(mark.label).length+1))}px">${escape(mark.label)}</span>`;
+  }
+  const selectionAvailable=()=> (IS_EDITORIAL||IS_BROADCAST_PAGE) && broadcast.mode==='repeat';
   function renderListItem(item) {
-    const time = listTimeText(item);
-    const bodyOnly = item.body_only === true;
-    const text = bodyOnly ? (item.body || item.title) : item.title;
-    const displayText = isKrPopularArticle(item) ? String(text).replace(/\s*[\r\n]+\s*/g, ' ') : text;
-    return `<button type="button" class="gnw-item" data-gnw-open="${escape(item.id)}">
-      <div class="gnw-list-row">
-        <div class="gnw-list-heading">
-          ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
-          <span class="gnw-title${bodyOnly ? ' gnw-ai-body' : ''}">${escape(displayText)}</span>
-        </div>
-      </div>
-    </button>`;
+    const time=listTimeText(item);
+    const category=String(subOf(item)||mainOf(item)||'').trim();
+    const identity=listIdentity(item);
+    const title=String(item.title||item.summary||item.body||'').trim();
+    // Only article-analysis labels from the canonical projection; inferred
+    // company classifications must never appear as the article's subject.
+    const labels=kind=>item.related_classifications?articleTaxonomyLabels(item,kind):[];
+    const ref=replayRef(item),checked=replaySelection.has(ref);
+    const row=`<button type="button" class="gnw-item${item.ai?' gnw-ai-item':''}" data-gnw-open="${escape(item.id)}">
+      <div class="gnw-list-row"><div class="gnw-list-heading">
+        ${time?`<time class="gnw-list-time">${escape(time)}</time>`:''}
+        ${category?` <span class="gnw-list-category">${escape(category==='속보'?'외신':category)}</span>`:''}
+        ${listMark(identity)}
+        ${identity.name?` <span class="gnw-list-subject">${escape(identity.name)}</span>`:''}
+        <span class="gnw-title">${escape(title)}</span>
+        ${labels('sector').map(label=>` <span class="gnw-list-sector">${escape(label)}</span>`).join('')}
+        ${labels('industry').map(label=>` <span class="gnw-list-industry">${escape(label)}</span>`).join('')}
+      </div></div></button>`;
+    if(!selectionAvailable()||!item.id||!Number.isFinite(Date.parse(item.published_at)))return row;
+    return `<div class="gnw-selectable-row${checked?' is-selected':''}">${row}<button type="button" data-gnw-select="${escape(ref)}" class="gnw-select-article" aria-label="${checked?'재방송 선택 해제':'재방송 기사 선택'}" aria-pressed="${checked}" ${broadcast.running?'disabled':''}>${checked?'✓':'□'}</button></div>`;
   }
   // ---- 분석 tab: 개미지티피 articles on the daily US TOP20, shown like any news ----
   const ai = () => window.GaemiGTPUsNewsAi;
@@ -697,19 +727,7 @@
     return (ai()?.newsItems() || []).filter(item => inCategory(item)).filter(item => !q || [item.title,item.body,...item.issues,...item.tickers]
       .map(normalizeNewsSearch).join(' ').includes(q));
   }
-  function renderAiListItem(item) {
-    const time=listTimeText(item);
-    // AI news is published as a body-only news item: show every generated sentence in the feed.
-    const body = escape(String(item.body || item.summary || item.title || '').replace(/\s*\n+\s*/g, ' ').trim());
-    return `<button type="button" class="gnw-item gnw-ai-item" data-gnw-open="${escape(item.id)}">
-      <div class="gnw-list-row">
-        <div class="gnw-list-heading">
-          ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
-          <span class="gnw-title gnw-ai-body">${body}</span>
-        </div>
-      </div>
-    </button>`;
-  }
+  function renderAiListItem(item) { return renderListItem(item); }
   const stamp = item => Date.parse(item.published_at) || 0;
   function listTimestamp(item) {
     const completionTime = item?.ai?.alpaca ? item.ai_analyzed_at : null;
@@ -1766,7 +1784,7 @@
     return allBroadcastRows().filter(inBroadcastTab);
   }
   function scanIncomingNews() {
-    if (!broadcast.running || !broadcast.ready || broadcast.single) return;
+    if (!broadcast.running || !broadcast.ready || broadcast.single || broadcast.selectedReplay) return;
     const incoming = allBroadcastRows().filter(item => {
       const key = broadcastKey(item);
       if (broadcast.seenKeys.has(key)) return false;
@@ -1950,7 +1968,8 @@
   }
   function repeatBroadcastRows() {
     const now = Date.now();
-    return broadcastRows().filter(item => now - stamp(item) < BROADCAST_REPEAT_WINDOW_MS);
+    const rows=broadcast.selectedReplay?allBroadcastRows().filter(item=>broadcast.selectedReplay.has(replayRef(item))):broadcastRows();
+    return rows.filter(item => now - stamp(item) < BROADCAST_REPEAT_WINDOW_MS && (!broadcast.selectedReplay||stamp(item)<=now));
   }
   function scheduleBroadcastRepeat(delay = BROADCAST_REPEAT_GAP_MS) {
     if (!broadcast.running || !broadcast.ready || !isRepeatMode(currentBroadcastMode()) || broadcast.repeatTimer) return;
@@ -1963,6 +1982,7 @@
       for (const item of rows) broadcast.seenKeys.add(broadcastKey(item));
       broadcast.queue.push(...rows);
       if (broadcast.queue.length) void drainBroadcastQueue();
+      else if(broadcast.selectedReplay)stopBroadcast();
       else scheduleBroadcastRepeat(BROADCAST_REPEAT_IDLE_MS);    // no news to read yet: look again later
     }, delay);
   }
@@ -1982,6 +2002,7 @@
     const mode = IS_BROADCAST_PAGE && options.source==='header' ? 'live' : broadcast.mode;
     broadcast.source=IS_BROADCAST_PAGE&&options.source==='header'?'header':'widget';
     broadcast.activeMode=mode;
+    broadcast.selectedReplay=mode==='repeat' && broadcast.source!=='header' && !options.story && !options.selectedDeskArticle && replaySelection.size?new Set(replaySelection.keys()):null;
     if(IS_BROADCAST_PAGE)window.GaemiGTPReplySpeech?.stop?.();
     broadcast.running = true;
     syncAiRefresh();
@@ -2032,6 +2053,7 @@
       }
       broadcast.ready = true;
       if (broadcast.queue.length) void drainBroadcastQueue();
+      else if (broadcast.selectedReplay) { stopBroadcast();return {ok:false,code:'no_story',running:false}; }
       else if (isRepeatMode(mode)) scheduleBroadcastRepeat(BROADCAST_REPEAT_IDLE_MS);
       else startHeadlineRotation();
       return {ok:true,code:'ready',running:true};
@@ -2060,6 +2082,7 @@
     broadcast.ready = false;
     broadcast.activeMode=null;
     broadcast.single = false;
+    broadcast.selectedReplay=null;
     broadcast.queue.length = 0;
     broadcast.incomingQueue.length = 0;
     clearTimeout(broadcast.repeatTimer);
@@ -2118,9 +2141,25 @@
   });
   window.addEventListener('gaemi:widget-change', syncAiRefresh);
 
-  // All six main categories share the same middle filters, including sector/theme metadata views.
-  const subsOn = () => true; // one shared middle-filter block; neither group is disabled
+  // Main categories stay on one line. Only the chosen category exposes
+  // its own middle labels; sector/industry have no dropdown.
+  function selectedSubcategories() {
+    if(selected==='전체')return [];
+    if(selected==='종목')return SUBS['종목'];
+    const rows=[...currentItems(),...(ai()?.newsItems()||[])].filter(item=>eligibleNews(item)&&inCategory(item,{selected,sub:'',taxonomySelection:''}));
+    const present=new Set(rows.flatMap(item=>[subOf(item),movementFilter(item)]).filter(x=>x&&x!==selected&&x!=='속보'));
+    if(sub)present.add(sub);
+    if(selected==='시장')return [...new Set([...SUBS['시장'],...present])];
+    const preferred=[...new Set([...SUBS['시장'],...SUBS['종목']])];
+    return [...preferred.filter(x=>present.has(x)),...Array.from(present).filter(x=>!preferred.includes(x))];
+  }
   function renderList(host) {
+    const existingControl=host.querySelector(".gnw-tabbar > .gnw-broadcast-settings");
+    const middle=selectedSubcategories();
+    if(replaySelection.size&&!broadcast.running){
+      const now=Date.now(),valid=new Set(allBroadcastRows().filter(item=>now-stamp(item)<BROADCAST_REPEAT_WINDOW_MS&&stamp(item)<=now).map(replayRef));
+      for(const ref of replaySelection.keys())if(!valid.has(ref))replaySelection.delete(ref);
+    }
     host.innerHTML = `
       <div class="gnw-tabbar">
       <div class="gnw-categories" role="group" aria-label="뉴스 분류">
@@ -2128,14 +2167,14 @@
       </div>
         ${bodyBroadcastSettingsMarkup()}
       </div>
-      ${taxonomyFilterMarkup()}
-      <div class="gnw-subcategories" role="group" aria-label="세부 분류">
-        ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===7?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
-      </div>
+      ${middle.length?`<div class="gnw-subcategories" role="group" aria-label="세부 분류"><div class="gnw-subgroup">${middle.map(c=>`<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c)}</button>`).join('')}</div></div>`:''}
+      ${selectionAvailable()&&replaySelection.size?`<div class="gnw-replay-selection"><span>선택 ${replaySelection.size}건</span><button type="button" data-gnw-clear-selection ${broadcast.running?'disabled':''}>선택 해제</button></div>`:''}
       <div class="gnw-list">
         ${renderAllList()}
       </div>
     `;
+    const replacement=host.querySelector(".gnw-tabbar > .gnw-broadcast-settings");
+    if(existingControl&&replacement)replacement.replaceWith(existingControl);
   }
   // Display-only cleanup for White House policy releases whose scraped first paragraph
   // repeats a near-identical translated headline before the official dateline.
@@ -2439,6 +2478,20 @@
       favorite.setAttribute('aria-pressed',active?'true':'false');
       return;
     }
+    const choice=e.target.closest('[data-gnw-select]');
+    if(choice){
+      if(!broadcast.running&&selectionAvailable()){
+        const ref=choice.dataset.gnwSelect;
+        if(replaySelection.has(ref))replaySelection.delete(ref);
+        else if(allBroadcastRows().some(item=>replayRef(item)===ref))replaySelection.set(ref,true);
+        render();
+      }
+      return;
+    }
+    if(e.target.closest('[data-gnw-clear-selection]')){
+      if(!broadcast.running){replaySelection.clear();render();}
+      return;
+    }
     const cat=e.target.closest('[data-gnw-cat]');
     if(cat){
       broadcast.settingsOpen = false;
@@ -2456,19 +2509,12 @@
   document.addEventListener('change', e => {
     const host = e.target.closest('[data-central-widget-id="news-feed"]');
     if (!host) return;
-    const taxonomySelect = e.target.closest('[data-gnw-taxonomy-select]');
-    if (taxonomySelect && taxonomyField()) {
-      taxonomySelection = taxonomySelect.value;
-      visible = Number.MAX_SAFE_INTEGER;
-      render();
-      return;
-    }
     if (broadcast.running) return;
     const modeSelect = e.target.closest('[data-gnw-mode]');
     if (modeSelect) {
       broadcast.mode = modeSelect.value === 'repeat' ? 'repeat' : IS_EDITORIAL && modeSelect.value === 'single' ? 'single' : 'live';
       if (IS_EDITORIAL) try { localStorage.setItem(EDITORIAL_MODE_KEY,broadcast.mode); } catch (_) {}
-      updateBroadcastUI();
+      if(detailId===null)render();else updateBroadcastUI();
       return;
     }
     const categoryVoiceSelect = e.target.closest('[data-gnw-category-voice]');
