@@ -139,16 +139,16 @@ class EtfIndustryMapTests(unittest.TestCase):
     def test_cached_targeted_quote_is_published_after_membership_initializes(self):
         api._TARGETED_LIVE_QUOTES.clear()
         cached = {
-            "symbol": "HD", "exchange": "NY", "price": 390.25,
+            "symbol": "BRKB", "exchange": "NY", "price": 390.25,
             "change_pct": 0.4, "received_at_ms": int(time.time() * 1000),
             "stale": False, "source": "kiwoom:rest",
         }
-        api._TARGETED_LIVE_QUOTES["HD"] = dict(cached)
+        api._TARGETED_LIVE_QUOTES["BRKB"] = dict(cached)
 
         with (
             patch.object(api, "_open_us_session", return_value=True),
-            patch.object(api, "_TARGETED_LIVE_STOCKS", {"HD": "NY"}),
-            patch.object(api, "_INDUSTRY_SYMBOLS", frozenset({"HD"})),
+            patch.object(api, "_TARGETED_LIVE_STOCKS", {"BRKB": "NY"}),
+            patch.object(api, "_INDUSTRY_SYMBOLS", frozenset({"BRKB"})),
             patch.object(api, "_TOP20_SYMBOLS", frozenset()),
             patch.dict(api._INDUSTRY_QUOTES, {}, clear=True),
             patch.dict(api._TOP20_QUOTES, {}, clear=True),
@@ -156,9 +156,18 @@ class EtfIndustryMapTests(unittest.TestCase):
         ):
             self.assertEqual(api._refresh_targeted_live_quotes(), 0)
             read.assert_not_called()
-            self.assertEqual(api._INDUSTRY_QUOTES["HD"], cached)
+            self.assertEqual(api._INDUSTRY_QUOTES["BRKB"], cached)
 
         api._TARGETED_LIVE_QUOTES.clear()
+
+    def test_removed_map_stock_does_not_trigger_or_publish_targeted_quote(self):
+        with (patch.object(api,"_open_us_session",return_value=True),
+              patch.object(api,"_TARGETED_LIVE_STOCKS",{"HD":"NY","LNG":"NY","CIEN":"NY"}),
+              patch.object(api,"_INDUSTRY_SYMBOLS",frozenset()),
+              patch.object(api,"_TOP20_SYMBOLS",frozenset()),
+              patch.object(industries,"_call_once") as read):
+            self.assertEqual(api._refresh_targeted_live_quotes(),0)
+            read.assert_not_called()
 
     def test_lng_websocket_price_is_copied_to_featured_energy_slot(self):
         from datetime import date

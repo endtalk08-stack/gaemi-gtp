@@ -1025,7 +1025,7 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
             if not roster: raise
             _REGISTERED_MAP_LEGACY_RETRY = time.monotonic() + 300
             source = {"ok":True,"items":[],"market":"us","source":"registered-11-sector-v2"}
-    registry_only = bool(roster) and not source.get("items")
+    registry_only = bool(roster or _US_PRESENTATION) and not source.get("items")
     limit = 3
     result = dict(source)
     result["items"] = []
