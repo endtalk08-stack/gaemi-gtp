@@ -4,14 +4,14 @@ from backend import us_reuters_weekend as r
 from backend import us_alpaca_private as p
 
 class ReutersWeekendTest(unittest.TestCase):
-    def test_us_market_filter_no_symbol_or_asset_type(self):
+    def test_global_market_list_no_country_symbol_or_asset_type(self):
         db=p.connect_db(":memory:")
         calls=[]
         def get(path, params):
             calls.append((path, params))
             return {"items":[]}
         r.collect(db,time.time(),Counter(),get,scope_loader=lambda now:{})
-        self.assertEqual(calls,[("",{"provider":"reuters","lang":"ko","market_country":"US","paginate":"true","limit":200})])
+        self.assertEqual(calls,[("",{"provider":"reuters","lang":"ko","paginate":"true","limit":200})])
 
     def test_no_body_no_ai_queue(self):
         db=p.connect_db(":memory:")
@@ -164,6 +164,8 @@ class ReutersWeekendTest(unittest.TestCase):
         r.collect(db,now,stats,get,scope_loader=lambda _:scope)
         self.assertEqual(len(list_calls),2)
         self.assertEqual(len(list_calls[1]["symbol"].split(",")),30)
+        self.assertNotIn("market_country",list_calls[0])
+        self.assertEqual(list_calls[1]["market_country"],"US")
         self.assertEqual(set(detail_calls),{"ok","market"})
         states=dict(db.execute("SELECT id,status FROM news"))
         self.assertEqual(states,{"ok":"queued","market":"queued","bad":"outside_top30_or_unverified","wrong":"outside_top30_or_unverified"})
@@ -243,3 +245,27 @@ class ReutersWeekendTest(unittest.TestCase):
         self.assertEqual(r.verified_stock_symbols("J&J, 55억 달러 규모 탈크 합의 추진",["JNJ"],scope),["JNJ"])
         self.assertEqual(r.classify_reuters({"headline":"J&J, 55억 달러 규모 활석 합의 추진"}),("종목","법률"))
         self.assertTrue(r.same_event("J&J, 55억 달러 규모 탈크 합의 추진",["JNJ"],"J&J, 55억 달러 규모 활석 합의 추진",["JNJ"]))
+
+    def test_actual_weekend_market_articles_recover_without_ticker(self):
+        now=max(time.time(),r.RESUME_AFTER+1);db=p.connect_db(":memory:");stats=Counter()
+        samples=[
+            ("iran","미국·이스라엘, 10개월째 전쟁 대폭 격화 속 이란 공습","미국과 이스라엘이 이란에 군사 공격을 재개했다고 보도했다.",("시장","국제")),
+            ("gov",'정부 "이란 공습 영향 24시간 점검..시장 불안 시 필요한 조치 신속 시행"',"정부는 시장 불안에 대응한다고 밝혔다.",("시장","정책")),
+            ("chip","미국, 엔비디아 스캔들 이후 중국의 AI 칩 접근 제한 강화","미국의 반도체 수출 제한이다.",("시장","정책")),
+            ("g20","G20 정상회의 공동성명 발표","주요국 정상들이 국제경제 현안을 논의했다.",("시장","국제")),
+            ("oil","리비아 원유 판매로 2026년 약 300억 달러 수익 발생","리비아 국영석유공사가 원유 판매 결과를 밝혔다.",("시장","원자재")),
+        ]
+        for ident,title,body,pair in samples:
+            inp={"headline":title,"body":body,"tickers":[]}
+            self.assertEqual(r.classify_reuters(inp),pair,title)
+            self.assertEqual(r.reuters_queue_status(inp,{}),"queued",title)
+            self.assertEqual(r.reuters_queue_status({**inp,"body":""},{}),"no_body",title)
+            db.execute("INSERT INTO news(id,title,created,status,input) VALUES(?,?,?,?,?)",(ident,title,now,"needs_classification",json.dumps(inp)))
+        db.commit();r.requeue_source_classification(db,now,{},stats)
+        self.assertEqual(stats["review_queued"],len(samples))
+        for ident,title,body,pair in samples:
+            x={"publish":True,"title":title,"keyword":"핵심 사건","lines":[body]}
+            self.assertEqual(r.classify_generated(x,{"headline":title,"body":body}),"private_ready")
+            self.assertEqual((x["main_category"],x["category"]),pair)
+        for title in ["제트블루 항공기, 앞바퀴 접힌 채 플로리다에 착륙","미국 야구팀, 홈경기 승리","신제품 가격 전쟁 시작","뉴욕 공항 승객 대피"]:
+            self.assertIsNone(r.classify_reuters({"headline":title,"body":"관련 없는 일반 기사 내용."}),title)
