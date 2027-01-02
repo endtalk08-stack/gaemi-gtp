@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/reuters_saved_market_evidence_20270102.py",
-  "request_id": "savedmarketproof20270102",
-  "timeout": 30
+  "operation": "deploy",
+  "path": "backend/us_reuters_weekend.py",
+  "target": "backend/us_reuters_weekend.py"
 }
