@@ -18,7 +18,7 @@
     'schedule': { title: '주요일정', icon: 'calendar-days', description: '경제지표·실적 발표 일정 (발표·예측·이전)', defaultPlacement: 'right' },
     'rising-sector': { title: '강세·약세 업종', icon: 'trending-up', description: 'ETF 업종 등락률 순위와 대표 종목 3개 순환', defaultPlacement: 'left' },
     'industry': { title: '섹터맵', icon: 'layout-grid', description: '섹터 ETF 등락률 및 시가총액 상위 종목', defaultPlacement: 'center' },
-    'kr-popular': { title: '개미인기종목', icon: 'list-ordered', description: '키움 최근 1분 조회순위와 등락률', defaultPlacement: 'right' },
+    'kr-popular': { title: '개미인기종목', icon: 'list-ordered', description: '최근 1분 조회순위와 등락률', defaultPlacement: 'right' },
     'trading-value': { title: '거래대금', icon: 'list-ordered', description: '거래대금 TOP 100 순위 (가격 없음)', defaultPlacement: 'left' },
     'dollar-index': { title: 'DXY 달러인덱스', icon: 'chart-no-axes-combined', description: '미국 달러인덱스 실시간 시세', defaultPlacement: 'center' },
     'nasdaq-cfd-chart': { title: '나스닥선물 100', icon: 'chart-line', description: '나스닥100 지수 USDT 무기한 선물 실시간 시세', defaultPlacement: 'left' },

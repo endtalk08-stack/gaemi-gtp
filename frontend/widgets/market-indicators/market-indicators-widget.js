@@ -88,7 +88,7 @@
     }
     if (source) source.textContent = '';
     if (KR_INDICES[id]) card.title = record
-      ? '키움 국내 지수 · ' + (record.asOf || '') + (record.fresh ? '' : ' · 마지막 확인 시세') : '국내 지수 시세 확인 중';
+      ? '국내 지수 · ' + (record.asOf || '') + (record.fresh ? '' : ' · 마지막 확인 시세') : '국내 지수 시세 확인 중';
     if (id === 'sox') card.title = record
       ? '비트겟 · SOXXUSDT 반도체 ETF 무기한 선물 · 한국시간 매일 오전 8시 대비' + (record.baselineTime === soxxSessionStart(Date.now()) && Number.isFinite(record.changePct) ? '' : ' · 기준가 확인 중') + (record.fresh ? '' : ' · 재조회 중') : 'SOXXUSDT 시세 확인 중';
     if (CRYPTO[id]) card.title = (id === 'btc-usd'

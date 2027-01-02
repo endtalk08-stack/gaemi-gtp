@@ -746,7 +746,7 @@
     if (node.textContent !== reason.text) node.textContent = reason.text;
     node.href = reason.url;
     node.dataset.publishedAt = new Date(reason.publishedAt).toISOString();
-    node.title = reason.text + ' · ' + reason.source;
+    node.title = reason.text + (typeof reason.source === 'string' && !/^(?:키움(?:증권)?|kiwoom)(?:[:\s].*)?$/i.test(reason.source) ? ' · ' + reason.source : '');
     refreshQqqReasons();
   }
 
@@ -1197,7 +1197,7 @@
             <i data-lucide="x" class="w-3 h-3"></i>
           </button>
           <div class="central-widget-card__kospi-title"><span>${symbol}</span><span class="central-widget-card__kospi-market-name">${marketName}</span></div>
-          <div class="central-widget-card__kospi-body" aria-label="${symbol} ${id === 'gold' || id === 'usdkrw' ? '시세 흐름' : '키움 실시간 체결가 차트'}">
+          <div class="central-widget-card__kospi-body" aria-label="${symbol} ${id === 'gold' || id === 'usdkrw' ? '시세 흐름' : '실시간 체결가 차트'}">
             <svg class="central-widget-card__sparkline" viewBox="0 0 72 28" preserveAspectRatio="none" aria-hidden="true">
               <defs>
                 <linearGradient id="${isEtf ? id : 'kospi'}SparklineGradient" x1="0" y1="0" x2="0" y2="1">
