@@ -13,7 +13,12 @@ const fixture={schema_version:1,taxonomy_version:'test',groups:[
  {sector:'정보기술',industry:'패키지 소프트웨어',KR:[],US:['ANT']},
  {sector:'기초소재',industry:'기타 금속/광물',KR:[],US:['COPR','FCX','UNKNOWN']},
  {sector:'기초소재',industry:'귀금속',KR:[],US:['CDE']},
- {sector:'정보기술',industry:'반도체',KR:['005930'],US:[]}
+ {sector:'정보기술',industry:'반도체',KR:['005930'],US:[]},
+ {sector:'경기소비재',industry:'인터넷 소매',KR:[],US:['WNW']},
+ {sector:'경기소비재',industry:'자동차',KR:[],US:['TSLA']},
+ {sector:'산업재',industry:'산업용 기계',KR:[],US:['CDTG']},
+ {sector:'산업재',industry:'도매 유통업체',KR:[],US:['JEM']},
+ {sector:'금융',industry:'복합 보험',KR:[],US:['INS_UNKNOWN']}
 ]};
 const idx=indexStockClassifications(fixture);
 assert.deepEqual(idx.lookup('FCX').sector_labels,['구리','금속·광산']);
@@ -25,7 +30,12 @@ assert.deepEqual(idx.lookup('IONQ').sector_labels,['양자컴퓨터']);
 assert.deepEqual(idx.lookup('COPR').sector_labels,['구리']);
 assert.equal(idx.lookup('COPR').sector_label_provenance[0].source,'verified_business');
 assert.deepEqual(idx.lookup('ANT').sector_labels,['소프트웨어']);
-assert.deepEqual(idx.lookup('UNKNOWN').sector_labels,[]);
+assert.deepEqual(idx.lookup('UNKNOWN').sector_labels,['금속·광산']);
+assert.equal(idx.lookup('UNKNOWN').sector_label_provenance[0].source,'registered_business');
+assert.deepEqual(idx.lookup('WNW').sector_labels,['소매']);
+assert.deepEqual(idx.lookup('CDTG').sector_labels,['기계장비']);
+assert.deepEqual(idx.lookup('JEM').sector_labels,[]);
+assert.deepEqual(idx.lookup('TSLA').sector_labels,['자동차','로봇','리튬·배터리']);
 assert.deepEqual(stockSectorLabels('SOXL').sector_labels,['반도체']);
 assert.deepEqual(stockSectorLabels('COPX').sector_labels,['구리']);
 assert.deepEqual(stockSectorLabels('NO_UNKNOWN').sector_labels,[]);
