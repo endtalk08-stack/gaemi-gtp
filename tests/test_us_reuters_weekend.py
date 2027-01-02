@@ -329,3 +329,15 @@ class ReutersWeekendTest(unittest.TestCase):
         result=json.loads(db.execute("SELECT result FROM news WHERE id='market'").fetchone()[0])
         self.assertEqual(result,{**out,"keyword":"이란 공습 재개"})
         self.assertEqual(r.feed(db,now)["items"][0]["keyword"],"이란 공습 재개")
+
+    def test_market_links_from_actual_source_without_new_editor_call(self):
+        self.assertEqual(r.source_market_links({"headline":"국제 정세","body":"WTI 선물 가격이 상승했다."},{"main_category":"시장","markets":[]}),["WTI 유가"])
+        self.assertEqual(r.source_market_links({"headline":"정부 시장 대응","body":"국제유가 변동 가능성을 점검한다."},{"main_category":"시장","markets":["WTI 유가"]}),["WTI 유가"])
+        self.assertEqual(r.source_market_links({"headline":"기업 실적","body":"매출 300억 달러."},{"main_category":"시장","markets":[]}),[])
+        self.assertEqual(r.source_market_links({"headline":"개별 기업","body":"WTI 가격이 올랐다."},{"main_category":"종목","markets":[]}),[])
+        now=max(time.time(),r.RESUME_AFTER+1);db=p.connect_db(":memory:")
+        inp={"headline":"이란·미국 국제 갈등으로 공습 발생","body":"WTI 선물 가격이 상승했다.","tickers":[]}
+        out={"publish":True,"title":"국제 갈등 관련 시장 뉴스","lines":["원문에 근거한 유가 상승 사실."],"keyword":"국제 갈등 유가 상승"}
+        db.execute("INSERT INTO news(id,title,created,status,input,result,analyzed_at,source_url) VALUES(?,?,?,?,?,?,?,?)",("market",inp["headline"],now,"private_ready",json.dumps(inp),json.dumps(out),now,"https://kr.tradingview.com/news/example/market"))
+        db.commit()
+        self.assertEqual(r.feed(db,now)["items"][0]["markets"],["WTI 유가"])

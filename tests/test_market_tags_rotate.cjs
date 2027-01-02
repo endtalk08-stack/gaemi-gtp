@@ -377,3 +377,14 @@ test('market news check is decorative and restricted to actual market news rows'
  assert.ok(matched.every(node=>node.textContent==='뉴스'));
  dom.window.close();
 });
+
+test('whole-provider market stories carry their verified oil issue without altering other cards',()=>{
+ const dom=new JSDOM('',{runScripts:'outside-only'}),w=dom.window,now=Date.now();
+ w.eval(read('frontend/widgets/market-tags/market-tags.js'));
+ const row=(keyword,markets,other={})=>({source:'개미지티피',provider:'Reuters',main_category:'시장',category:'국제',article_format:'ai_body',keyword,issues:[keyword],markets,published_at:new Date(now-60000).toISOString(),...other});
+ const cards=w.GaemiGTPMarketTags.tagsByCard([row('이란 사태 유가 상승',['WTI 유가']),row('정부 유가 점검',['WTI 유가'],{category:'정책'}),row('연결 없는 기사',[]),row('개별 기업',['WTI 유가'],{main_category:'종목'}),row('나스닥 제외 유지',['나스닥100'])],now);
+ assert.deepEqual(Array.from(cards.wti,x=>x.tag),['이란 사태 유가 상승','정부 유가 점검']);
+ assert.equal(cards.qqq,undefined);
+ assert.equal(cards.gold,undefined);
+ dom.window.close();
+});
