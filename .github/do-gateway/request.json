@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/providers/sector_map_registry.py","target":"backend/providers/sector_map_registry.py"}
+{"operation":"deploy","path":"backend/kiwoom_us_top20_api.py","target":"backend/kiwoom_us_top20_api.py"}
