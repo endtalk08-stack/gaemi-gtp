@@ -271,3 +271,28 @@
 .gtv.kr-popular--typography.kr-popular--us-news.kr-popular--us-news-expanded #krPopularRows {
   min-height:0;align-content:start;
 }
+
+/* Keep the existing compact article typography; only change the data order.
+   Rank, logo, name, quote, own classifications, actual title, article age. */
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__first-line .kr-popular__left-group {
+  display:inline;max-width:100%;margin-right:4px;
+}
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__rank-label {
+  display:inline-block;margin-right:5px;white-space:nowrap;
+}
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__name-group {
+  display:inline-flex;align-items:center;gap:4px;vertical-align:middle;max-width:100%;margin-right:4px;
+}
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .market-stock-name {
+  white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;
+}
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__rate {
+  display:inline-block;white-space:nowrap;vertical-align:baseline;font-size:var(--gtp-quote-size,16px);font-weight:var(--gtp-quote-weight,700);font-variant-numeric:tabular-nums;
+}
+@media(min-width:768px){
+ .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__rate{font-size:21px;line-height:24px}
+}
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__taxonomy{margin-left:0;margin-right:5px}
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__article-age{margin:0 0 0 6px}
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__issue[hidden],
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__article-age[hidden]{display:none!important}

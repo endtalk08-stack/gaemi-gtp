@@ -195,5 +195,21 @@
     }
     return {ok:true,market:'us',mode:'latest_news',as_of:items[0]?.published_at||null,items};
   }
-  window.GaemiGTPNewsData = Object.freeze({ getItems, getLatest, subscribe, registerReader, notify, setUsMajorCompanyRoster, getUsMajorCompanyNews, getLatestBroadcastNews, hasSubscribers: () => subscribers > 0 });
+  // Match the existing rank snapshot to the newest published title by exact
+  // registered ticker. Never use article taxonomy for a company's own tags.
+  function attachPopularStockNews(data,now=Date.now()){
+    if(!Array.isArray(data?.items))return data;
+    const wanted=new Set(data.items.map(r=>symbolOf(r.symbol)));
+    const found=new Map();
+    for(const row of getItems().sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at))){
+      const at=Date.parse(row.published_at),title=typeof row.title==='string'?row.title.trim():'';
+      if(!title||!Number.isFinite(at)||at>now||now-at>=86400000||/^(?:kr|us)_popular_surge$/.test(row.article_format||''))continue;
+      if(!['종목','외신','속보'].includes(row.main_category))continue;
+      for(const symbol of list(row.tickers).map(symbolOf)){
+        if(wanted.has(symbol)&&!found.has(symbol))found.set(symbol,{title,published_at:row.published_at});
+      }
+    }
+    return {...data,items:data.items.map(row=>({...row,related_article:found.get(symbolOf(row.symbol))||null}))};
+  }
+  window.GaemiGTPNewsData = Object.freeze({ getItems, getLatest, subscribe, registerReader, notify, setUsMajorCompanyRoster, getUsMajorCompanyNews, getLatestBroadcastNews, attachPopularStockNews, hasSubscribers: () => subscribers > 0 });
 }());
