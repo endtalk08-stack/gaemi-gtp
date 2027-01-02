@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/test_previous_btc_title_only_20270102.py",
-  "request_id": "priorbtcnoquestion20270102",
-  "timeout": 45
+  "operation": "deploy",
+  "path": "backend/us_alpaca_private.py",
+  "target": "backend/us_alpaca_private.py"
 }
