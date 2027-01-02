@@ -676,6 +676,32 @@ def reuters_taxonomy(result, taxonomy):
     return tags
 
 
+
+def source_market_links(inp, result):
+    """Keep saved labels and recover explicit market evidence from the original source, not the generated keyword."""
+    existing=result.get("markets")
+    markets=[v for v in existing if isinstance(v,str) and v in MARKETS] if isinstance(existing,list) else []
+    if result.get("main_category")!="시장":
+        return markets[:10]
+    # An international or policy report may directly discuss an asset's price even
+    # when the editor omitted its optional market metadata.
+    source=f"{inp.get('headline','')}\n{inp.get('body','')}"
+    rules=(
+        ("WTI 유가",r"\bWTI\b|서부텍사스(?:산)?\s*원유|국제\s*유가|(?:유가|원유\s*가격).{0,32}(?:급등|급락|상승|하락|변동|선물|가격|불안)|(?:급등|급락|상승|하락).{0,20}유가"),
+        ("미 국채",r"(?:미국|미)\s*국채.{0,25}(?:금리|수익률|가격)|\bUS Treasury yields?\b"),
+        ("금",r"금값|금\s*(?:현물|선물)\s*가격|\bgold (?:prices?|futures)\b"),
+        ("달러",r"달러\s*인덱스|달러\s*(?:강세|약세|환율)|\b(?:US dollar|dollar index)\b"),
+        ("나스닥100",r"나스닥\s*100|\bNasdaq[ -]?100\b"),
+        ("S&P500",r"S\s*&\s*P\s*500"),
+        ("필라델피아 반도체",r"필라델피아\s*반도체\s*지수|\bPHLX Semiconductor Index\b"),
+        ("비트코인",r"(?:비트코인|\bBitcoin\b).{0,35}(?:가격|급등|급락|상승|하락|반등|약세|강세|ETF|순\s*(?:유입|유출))"),
+        ("코스피",r"코스피.{0,25}(?:상승|하락|급등|급락|지수|마감|반등)"),
+        ("코스닥",r"코스닥.{0,25}(?:상승|하락|급등|급락|지수|마감|반등)"),
+    )
+    for label,pattern in rules:
+        if label not in markets and re.search(pattern,source,re.I):markets.append(label)
+    return list(dict.fromkeys(markets))[:10]
+
 def feed(db,now,*,scope=None):
     scope=scope or {}
     taxonomy,_=p.taxonomy_prompt()
@@ -710,7 +736,7 @@ def feed(db,now,*,scope=None):
             x["keyword"]="항공사 쿠바행 항공편 중단"
         body="\n\n".join(p.clean(s) for s in x["lines"])
         iso=lambda t:dt.datetime.fromtimestamp(t,dt.timezone.utc).isoformat()
-        items.append({**reuters_taxonomy(x,taxonomy),"id":p.digest("reuters:"+ident)[:16],"source":"개미지티피","provider":"Reuters","publication_enabled":True,"title":p.clean(x["title"]),"category":x["category"],"main_category":x["main_category"],"article_format":"ai_body","body":body,"summary":body,"keyword":p.clean(x.get("keyword"))[:100],"issues":[p.clean(x.get("keyword"))[:100]] if p.clean(x.get("keyword")) else [],"tickers":r.get("tickers",[])[:20],"markets":[s for s in x.get("markets",[]) if isinstance(s,str) and s in MARKETS][:10] if isinstance(x.get("markets"),list) else [],"published_at":iso(analyzed),"source_published_at":iso(created),"ai_analyzed_at":iso(analyzed),"url":url})
+        items.append({**reuters_taxonomy(x,taxonomy),"id":p.digest("reuters:"+ident)[:16],"source":"개미지티피","provider":"Reuters","publication_enabled":True,"title":p.clean(x["title"]),"category":x["category"],"main_category":x["main_category"],"article_format":"ai_body","body":body,"summary":body,"keyword":p.clean(x.get("keyword"))[:100],"issues":[p.clean(x.get("keyword"))[:100]] if p.clean(x.get("keyword")) else [],"tickers":r.get("tickers",[])[:20],"markets":source_market_links(r,x),"published_at":iso(analyzed),"source_published_at":iso(created),"ai_analyzed_at":iso(analyzed),"url":url})
     # For separate brief/full Reuters versions of the same fact, retain the newer
     # source article. Unrelated stories about the same sector never match by category alone.
     unique=[]
