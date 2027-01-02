@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/test_headline_rule_v2_20270102.py",
-  "request_id": "headlinerulev2test20270102",
+  "path": "ops/do-gateway/test_title_8words_only_20270102.py",
+  "request_id": "title8wordsonly20270102",
   "timeout": 180
 }
