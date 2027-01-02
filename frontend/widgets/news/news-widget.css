@@ -520,15 +520,3 @@ body:has(.gnw-onair-breaking-character.is-visible) .gnw-onair-headline:not([hidd
 @media (max-width:640px) {
   .gnw-onair-taxonomy { --gnw-side-heading-size:clamp(15px,4.2vw,26px); }
 }
-
-/* Same text-only speech pop as the Shorts canvas. The existing caption and
- * mascot retain their own geometry; no box or new layout column. */
-.gnw-onair-mention-pop{
-  position:fixed;left:50%;bottom:calc(var(--gnw-onair-above-caption,11.2vw) + 1.4vh);
-  width:96vw;transform:translateX(-50%);z-index:10003;pointer-events:none;
-  text-align:center;white-space:nowrap;color:#35373a;
-  font:900 min(24.1vw,13.54vh)/1.06 var(--gtp-font-family,"Pretendard",sans-serif);
-}
-.dark .gnw-onair-mention-pop{color:#c4c4c4}
-.gnw-onair-mention-pop[hidden]{display:none!important}
-.gnw-onair-mention-pop span{display:inline-block;transform-origin:center}

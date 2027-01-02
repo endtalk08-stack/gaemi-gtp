@@ -48,7 +48,7 @@ test('Shorts controls belong to the draggable widget header and redundant guidan
   assert.doesNotMatch(edit,/준비됐어요\. 저장한 초안은 자동으로 발행되지 않아요/);
 });
 
-test('existing broadcast registered mentions use actual WAV duration, switch immediately, and expire',()=>{
+test('registered mention matching remains available to admin full-word mode',()=>{
  const sandbox={window:{}};runInNewContext(read('js/editorial-stock-mentions.js'),sandbox);
  const api=sandbox.window.GaemiGTPEditorialStockMentions;
  const entries=[{symbol:'NVDA',name:'엔비디아'},{symbol:'AMD',name:'AMD',explicit:true},{symbol:'AVGO',name:'브로드컴'},{symbol:'MU',name:'마이크론'},{symbol:'AAPL',name:'애플'},{symbol:'AI',name:'AI'}];
@@ -67,7 +67,7 @@ test('existing broadcast registered mentions use actual WAV duration, switch imm
  const single=api.cues('엔비디아 실적에 대한 설명이 이어집니다',api.collect('엔비디아 실적에 대한 설명이 이어집니다',entries),9);
  assert.equal(single[0].end,2);assert.equal(api.active(single,2),null);
  assert.match(desk,/editorial-stock-mentions\.js/);assert.match(index,/editorial-stock-mentions\.js/);
- assert.match(news,/function startBroadcastMention\(audio,spoken,item\)\{\s*if\(!IS_BROADCAST_PAGE\)return;/);
+ assert.doesNotMatch(news,/startBroadcastMention|gnw-onair-mention-pop/);
  assert.match(ui,/if\(!portrait\|\|!mention\?\.symbol/);
  assert.match(news,/mentionApi\.active\(mentionCues,audio\.currentTime\)/);
 });

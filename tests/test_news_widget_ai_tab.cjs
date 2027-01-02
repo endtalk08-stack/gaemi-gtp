@@ -2803,7 +2803,7 @@ test('all non-overview categories expose the full middle list; sector and indust
   assert.ok(!w.GaemiGTPNewsWidget.categoriesOf(rows[3]).includes('왜 올랐어?'));
 });
 
-test('live voice updates the same text-only pop for markets, stocks, sectors and themes, then clears it', async t=>{
+test('live voice never creates a word pop while reading, even when registered names are spoken', async t=>{
  const {root,w}=await widget(t,snapshot,'broadcast');
  for(const file of ['editorial-stock-mentions.js','editorial-mention-taxonomy.js','ticker-marks.js'])w.eval(read('frontend/js/'+file));
  const doc=w.document, oldFetch=w.fetch;
@@ -2828,19 +2828,20 @@ test('live voice updates the same text-only pop for markets, stocks, sectors and
  root.querySelector('[data-gnw-broadcast]').click();
  for(let i=0;i<20&&(!audio||audio.paused);i++)await new Promise(r=>setTimeout(r,50));
  assert.ok(audio&&!audio.paused);
- const api=w.GaemiGTPEditorialStockMentions;
- const terms=[...w.GaemiGTPTickerMarks.mentionTerms(),...w.GaemiGTPMentionTaxonomy,...w.GaemiGTPMentionIndicators,{kind:'theme',label:'DRAM',aliases:['모바일 D램']}];
- const matches=api.collect(voice,[{symbol:'NVDA',name:'엔비디아'},{symbol:'AVGO',name:'브로드컴'}],terms);
- assert.deepEqual(Array.from(matches,m=>m.name),['나스닥','반도체','HBM','엔비디아','브로드컴','엔비디아','AI','소프트웨어','모바일 D램','CPI','관세']);
- const cues=api.cues(voice,matches,audio.duration);
- for(const cue of cues){
-   audio.currentTime=cue.start+Math.min(.12,(cue.end-cue.start)/2);
+ assert.ok(voice.includes('엔비디아')&&voice.includes('반도체'));
+ const caption=()=>doc.querySelector('[data-gnw-onair-caption]');
+ assert.ok(caption()?.classList.contains('is-visible'),'existing caption remains during reading');
+ for(const time of [0.1,1.2,3,5,7,10]){
+   audio.currentTime=time;
    await new Promise(r=>setTimeout(r,55));
-   assert.equal(pop()?.hidden,false,cue.name);assert.equal(pop().textContent,cue.name);
+   assert.equal(pop(),null,'no non-admin pop at '+time);
+   assert.equal(audio.paused,false,'the existing voice stays on');
  }
  root.querySelector('[data-gnw-broadcast]').click();
  await new Promise(r=>setTimeout(r,30));
- assert.equal(pop().hidden,true,'stop clears immediately');
+ assert.equal(pop(),null);
+ assert.equal(caption()?.classList.contains('is-visible'),false,'stop clears the normal caption');
+
 });
 
 test('selected repeat reads only exact chosen articles in click order, ignoring new arrivals',async t=>{
