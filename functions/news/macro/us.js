@@ -401,6 +401,20 @@ async function enabledEarningsCallItems(env) {
       Date.parse(row.published_at) <= now+300000 && Date.parse(row.published_at) >= now-86400000);
   } catch (_) { return []; }
 }
+
+const RELATED_INDUSTRY_MARKETS=Object.freeze({'반도체':'필라델피아 반도체'});
+const SECTOR_NEWS_CATEGORIES=new Set(['섹터','업종','테마']);
+// Article classification and the related market widget are independent.
+export function withRelatedIndustryMarket(row) {
+  if (row?.source!==OWN_SOURCE || row.market==='kr') return row;
+  const sector=SECTOR_NEWS_CATEGORIES.has(row.main_category)||SECTOR_NEWS_CATEGORIES.has(row.category);
+  if (!sector && row.main_category!=='시장' && row.category!=='정책') return row;
+  const labels=[...list(row.related_themes,20,80),...list(row.related_sectors,20,80),...list(row.article_related_labels,40,80)];
+  if (sector && row.sector_name) labels.push(row.sector_name);
+  const related=labels.filter(v=>Object.hasOwn(RELATED_INDUSTRY_MARKETS,v)).map(v=>RELATED_INDUSTRY_MARKETS[v]);
+  return related.length ? {...row,market_relation:'industry',markets:[...new Set([...list(row.markets,10,30),...related])]} : row;
+}
+
 export async function macroFeed({ env }, original = false, withKrPopular = false) {
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
     return Response.json({ ok: false, error: 'macro_news_unavailable', items: [] }, { status: 503 });
@@ -459,7 +473,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
   const themeClose = await readUsThemeClose(env);
   const sectorWhyUp = await readUsSectorWhyUp(env);
   const krSectorWhyUp = await readKrSectorWhyUp(env);
-  const rows = [...existing, ...extra, ...(withKrPopular ? krPopularPublished() : []), ...intraday, ...surges, ...usSurges, ...usClose, ...krIpos, ...themeClose, ...sectorWhyUp, ...krSectorWhyUp].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+  const rows = [...existing, ...extra, ...(withKrPopular ? krPopularPublished() : []), ...intraday, ...surges, ...usSurges, ...usClose, ...krIpos, ...themeClose, ...sectorWhyUp, ...krSectorWhyUp].map(withRelatedIndustryMarket).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
   const items = (original ? rows : applyMacroEditorial(rows, await readPublicDesk(env))).slice(0, 500);
   return Response.json({ ok: true, generated_at: macro.generated_at, items: original ? items : await attachStockClassifications(env,items) }, { headers: CACHE });
 }

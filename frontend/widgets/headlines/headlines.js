@@ -7,7 +7,8 @@
   const MAX_AGE = 24 * 60 * 60 * 1000;
   const MAX_ITEMS = 30;
   // backend/news_rules.py STOCK_RULES: the labels it gives a headline that names a ticker.
-  const WIRE_STOCK_CATEGORIES = new Set(['실적', '투자의견', '인수합병', '재무', '법률', '수급', '계약', '제품']);
+  const WIRE_STOCK_CATEGORIES = new Set(['실적', '투자의견', '인수합병', '재무', '법률', '수급', '계약', '제품','섹터','업종','테마']);
+  const SECTOR_CATEGORIES=new Set(['섹터','업종','테마']);
   let items = [];
   let wireItems = [];
   let index = -1;
@@ -121,17 +122,18 @@
               || issues.map(cleanKeyword).find(Boolean);
             if (!keyword) return null;
             const category = legacyCategories[row.category] || row.category || '';
-            const marketOrIndustry = row.ai?.market === true || marketCategories.has(category);
+            const sectorRow=SECTOR_CATEGORIES.has(row.main_category)||SECTOR_CATEGORIES.has(category);
+            const marketOrIndustry = !sectorRow && (row.ai?.market === true || marketCategories.has(category) || row.main_category==='시장');
             const symbol = String(row.tickers?.[0] || row.ai?.symbol || '').replace(/^\$/, '');
             // Korean popularity summaries carry the display name even for new/alphanumeric listings.
             const publishedStockName = ['kr_popular_published_summary', 'kr_popular_surge', 'us_popular_surge'].includes(row.article_format)
               ? cleanKeyword(row.stock_name) : '';
             const stockName = marketOrIndustry ? '' : publishedStockName || news?.relatedStockName?.(symbol) || '';
-            const subject = marketOrIndustry
+            const subject = sectorRow ? cleanKeyword(row.sector_name || row.ai?.name || row.industries?.[0] || row.related_themes?.[0] || row.related_sectors?.[0]) : marketOrIndustry
               ? row.ai?.name || row.markets?.[0] || row.industries?.[0] || ''
               : stockName || row.ai?.name || row.name || symbol;
             // Stock rows need a resolvable company/ticker; don't misfile unlabelled rows.
-            if (!marketOrIndustry && !subject) return null;
+            if (!marketOrIndustry && !sectorRow && !subject) return null;
             // Some keywords already contain the company/market name. Never add it twice.
             const hasSubject = subject && captionAlreadyNamed(keyword, subject, marketOrIndustry, row, symbol, stockName);
             const sharedReuters = row.provider === 'Reuters' && row.main_category === '종목'

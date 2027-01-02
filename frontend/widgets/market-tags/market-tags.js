@@ -108,7 +108,8 @@
         // Reuters commodity and rate summaries (gold, oil, Treasuries) reach the cards their saved markets name.
         || (REUTERS_MARKET_CATEGORIES.has(r.category) && r.article_format === 'reuters_two_sentence_summary')
         // Current whole-provider own articles have ai_body and explicit saved market labels.
-        || (r.main_category === '시장' && r.article_format === 'ai_body')))
+        || (r.main_category === '시장' && r.article_format === 'ai_body')
+        || r.market_relation==='industry'))
       .map(r => ({ r, t: Date.parse(r.published_at) }))
       .filter(x => Number.isFinite(x.t) && now - x.t <= MAX_AGE_MS && now - x.t >= -300000)
       .sort((a, b) => b.t - a.t);
