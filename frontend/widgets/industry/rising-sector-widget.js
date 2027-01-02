@@ -150,7 +150,8 @@
     const wrap=el('div','gswr-group');wrap.dataset.direction=row.direction;
     wrap.title=(data.mode==='close'?'정규장 종가 '+data.session_date+' · ':data.stale?'마지막 확인 시세 · ':'')+row.name+' '+row.change_pct.toFixed(2)+'% · '+row.code+' · '+data.as_of;
     const rank=el('div','gswr-rank',String(row.displayRank));rank.append(el('small','','위'));
-    const sector=el('div','gswr-sector-line');sector.style.setProperty('--gswr-stock-units',stockUnits(row.name));sector.append(el('div','gswr-name',row.name),rateNode(row.change_pct));paintRate(sector.lastElementChild,row.change_pct);
+    const groupName=data.source===NEW_SOURCE?(window.GaemiGTPIndustryDisplayNames?.labelFor?.(row.name)||row.name):row.name;
+    const sector=el('div','gswr-sector-line');sector.style.setProperty('--gswr-stock-units',stockUnits(groupName));sector.append(el('div','gswr-name',groupName),rateNode(row.change_pct));paintRate(sector.lastElementChild,row.change_pct);
     const names=el('div','gswr-stocks');
     row.stocks.forEach((stock,stockIndex)=>{
       const label=el('div','gswr-stock');
@@ -160,11 +161,15 @@
       const rate=rateNode(stock.change_pct);label.append(nameGroup,rate);
       const ownSector=typeof stock.own_sector==='string'?stock.own_sector.trim():'';
       const ownThemes=Array.isArray(stock.own_themes)?[...new Set(stock.own_themes.filter(t=>typeof t==='string'&&t.trim()).map(t=>t.trim()))]:[];
-      if(ownSector||ownThemes.length){
+      // The registered ETF rank's members already belong to this group.
+      // Show that exact group in context, rather than conflicting broad vendor
+      // industry names. Retain original own classifications in the tooltip/data.
+      const displayedIndustries=data.source===NEW_SOURCE?[groupName]:ownThemes;
+      if(ownSector||displayedIndustries.length){
         const taxonomy=el('span','gswr-stock-taxonomy');
-        const sectorTag=el('span','gswr-stock-taxonomy-sector',ownSector),themeTag=el('span','gswr-stock-taxonomy-themes',ownThemes.join(' · '));
-        sectorTag.hidden=!ownSector;themeTag.hidden=!ownThemes.length;
-        taxonomy.title=[ownSector,...ownThemes].filter(Boolean).join(' · ');
+        const sectorTag=el('span','gswr-stock-taxonomy-sector',ownSector),themeTag=el('span','gswr-stock-taxonomy-themes',displayedIndustries.join(' · '));
+        sectorTag.hidden=!ownSector;themeTag.hidden=!displayedIndustries.length;
+        taxonomy.title=[ownSector,...ownThemes].filter(Boolean).join(' · ')||groupName;
         taxonomy.append(sectorTag,themeTag);label.append(taxonomy);
       }
       paintRate(rate,stock.change_pct);names.append(label);

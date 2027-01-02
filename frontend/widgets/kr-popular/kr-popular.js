@@ -286,10 +286,11 @@
       const rate=item.change_pct,displayed=missing(rate)?'—':(rate>0?'+':'')+rate.toFixed(2)+'%';
       setText(parts.rate,displayed);parts.rate.dataset.direction=missing(rate)?'none':rate>0?'up':rate<0?'down':'flat';
       row.dataset.popularRate=displayed;
-      const industries=Array.isArray(item.themes)?[...new Set(item.themes.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()))].join(' · '):'';
+      const original=Array.isArray(item.themes)?[...new Set(item.themes.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()))]:[];
+      const industries=(window.GaemiGTPIndustryDisplayNames?.labelsForStock?.(item.symbol,original)||original).join(' · ');
       setText(parts.taxonomyThemes,industries);
       parts.taxonomyThemes.hidden=!industries;parts.taxonomy.hidden=!industries;
-      parts.taxonomy.title=industries;
+      parts.taxonomy.title=original.join(' · ')||industries;
       const article=item.related_article;
       setText(parts.issue,article?.title||'');parts.issue.title=parts.issue.textContent;parts.issue.hidden=!parts.issue.textContent;
       parts.age.dataset.usNewsPublishedAt=String(article?.published_at||'');

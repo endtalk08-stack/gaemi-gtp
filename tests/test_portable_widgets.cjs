@@ -4023,3 +4023,34 @@ test('US popular compact display shortens known issuers only, preserves full nam
  assert.equal(rows[2].querySelector('.kr-popular__taxonomy').hidden,true);
  dom.window.close();
 });
+
+
+test('display industry vocabulary preserves exact registered data and resolves verified commodity groups',()=>{
+ const dom=new JSDOM('<html data-recording-snapshot><body><div id="p"></div><div id="sec"><div data-gswr-content></div></div></body></html>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+ const w=dom.window,d=w.document;
+ w.eval(readFileSync('frontend/js/industry-display-labels.js','utf8'));
+ const api=w.GaemiGTPIndustryDisplayNames,registry=JSON.parse(readFileSync('backend/data/industry_etf_rank_registry.json','utf8'));
+ for(const group of registry.markets.us)assert.deepEqual(Array.from(api.labelsForStock(group.code,[])),[api.labelFor(group.name)]);
+ for(const s of registry.markets.us.find(g=>g.code==='COPX').members)assert.deepEqual(Array.from(api.labelsForStock(s,['기타 금속/광물'])),['구리']);
+ const gold=new Set(registry.markets.us.find(g=>g.code==='GDX').members),silver=new Set(registry.markets.us.find(g=>g.code==='SIL').members);
+ for(const s of new Set([...gold,...silver]))assert.deepEqual(Array.from(api.labelsForStock(s,['귀금속'])),[...(gold.has(s)?['금광']:[]),...(silver.has(s)?['은광']:[])]);
+ assert.deepEqual(Array.from(api.labelsForStock('COPR',['기타 금속/광물'])),['구리']);
+ assert.deepEqual(Array.from(api.labelsForStock('UNKNOWN',['기타 금속/광물'])),['금속·광물']);
+ assert.deepEqual(Array.from(api.labelsForStock('SPCX',['특수 통신'])),['통신']);
+ assert.deepEqual(Array.from(api.labelsForStock('ANT',['패키지 소프트웨어'])),['소프트웨어']);
+ assert.deepEqual(Array.from(api.labelsForStock('IONQ',['컴퓨터 프로세싱 하드웨어'])),['양자컴퓨터']);
+ assert.deepEqual(Array.from(api.labelsForStock('SOXL',[])),['반도체']);
+ w.eval(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'));
+ const rows=[{rank:1,symbol:'COPR',name:'아이다호 코퍼',change_pct:2,sector:'기초소재',themes:['기타 금속/광물']},{rank:2,symbol:'ANT',name:'앤트로픽',change_pct:-1,sector:'정보기술',themes:['패키지 소프트웨어']}];
+ const frozen=JSON.stringify(rows);w.GaemiGTPPopularWidgetSnapshot.render(d.querySelector('#p'),{items:rows},'us');
+ assert.deepEqual([...d.querySelectorAll('#p .kr-popular__taxonomy-themes')].map(n=>n.textContent),['구리','소프트웨어']);
+ assert.equal(JSON.stringify(rows),frozen);
+ w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
+ const stocks=['NEM','AU','GFI'].map(symbol=>({symbol,name:symbol,change_pct:1,own_sector:'기초소재',own_themes:['귀금속']}));
+ const rank={ok:true,market:'us',source:'kis:industry-etf-registered-v1',sector_count:36,valid_count:36,fetched_at:new Date().toISOString(),
+ items:[1,2,3].map(rank=>({rank,name:rank===1?'금광':'테스트',code:rank===1?'GDX':'TEST',change_pct:4-rank,stocks}))};
+ const before=JSON.stringify(rank);assert.equal(w.GaemiGTPRisingSectorWidget.renderSnapshot(d.querySelector('#sec'),rank,'us',0),true);
+ assert.equal(d.querySelector('#sec .gswr-name').textContent,'금광');
+ assert.deepEqual([...d.querySelectorAll('#sec .gswr-stock-taxonomy-themes')].map(n=>n.textContent),['금광','금광','금광']);
+ assert.equal(JSON.stringify(rank),before);dom.window.close();
+});
