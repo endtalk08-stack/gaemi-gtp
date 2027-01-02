@@ -127,3 +127,14 @@ test('deprecated partial pop flags cannot activate pop matching in the administr
  const handle=invoke(seen);
  assert.ok(handle);assert.deepEqual(seen,[]);handle.stop();
 });
+
+test('full pop keeps unregistered connectors and verbs across market and company sentences',()=>{
+ const sandbox={window:{}};
+ runInNewContext(read('js/editorial-stock-mentions.js'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const spoken='반도체 수요가 늘어났고 기업은 투자 계획을 발표했다.';
+ const registered=api.collect(spoken,[],[{kind:'sector',label:'반도체'},{kind:'keyword',label:'투자'}]);
+ const full=api.fullSpeechMentions(spoken,registered,[]);
+ assert.deepEqual(Array.from(full,x=>x.name),['반도체','수요가','늘어났고','기업은','투자','계획을','발표했다']);
+ assert.ok(full.length>registered.length);
+});
