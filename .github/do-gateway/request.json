@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"backend/data/us_cap30_presentation_20270102.json","target":"backend/data/us_cap30_presentation_20270102.json"}
