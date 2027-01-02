@@ -664,7 +664,7 @@
   // Display-only: preserve generated paragraphs for market news, and separate
   // legacy two-sentence economic releases without splitting decimal numbers.
   function marketDisplayCopy(item, value) {
-    const copy = String(value || '');
+    const copy = articleWidgetParagraphs(item, value);
     if (item.source !== '개미지티피' || mainOf(item) !== '시장') return copy;
     const lines = copy.trim().split(/\r?\n+/).map(line => line.trim()).filter(Boolean);
     if (lines.length === 2) return lines.join('\n\n');
@@ -672,11 +672,12 @@
     const sentences = lines[0].replace(/([가-힣][.!?。])[ \t]+(?=\S)/gu, '$1\n\n').split('\n\n');
     return sentences.length === 2 ? sentences.join('\n\n') : copy;
   }
-  // Reuters translations are delivered as a continuous Korean paragraph. Format only
-  // the widget's opened article, not sharedNewsRows, the feed list, or the TTS input.
-  function reutersWidgetParagraphs(item, value) {
+  // Single-paragraph generated articles across providers use the same display spacing.
+  // Existing paragraphs and original stored text are preserved.
+  function articleWidgetParagraphs(item, value) {
     const copy = String(value || '');
-    if (!(item?.ai?.reuters || item?.provider === 'Reuters' || item?.article_format === 'reuters_two_sentence_summary')) return copy;
+    if (/\n\s*\n/.test(copy)) return copy;
+    if (!(item?.ai?.alpaca || item?.ai?.reuters || ['Reuters','BeInCrypto','Quartr'].includes(item?.provider) || ['ai_body','reuters_two_sentence_summary'].includes(item?.article_format))) return copy;
     // Korean sentence-ending punctuation and optional quotation marks. Keep decimal
     // numbers, English initials/abbreviations, and quoted Korean phrases intact.
     return copy.replace(/([가-힣][”’"'」』)]*[.!?。！？][”’"'」』)]*)[ \t\r\n]+(?=\S)/gu, '$1\n\n');
@@ -2328,7 +2329,7 @@
     const chips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(x)}</span>`).join('') : '';
     const issueChips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(item.source === '개미지티피' ? indicatorIssueText(item, x) : x)}</span>`).join('') : '';
     const isAiNews = Boolean(item.ai) || item.body_only === true;
-    const displayBody=reutersWidgetParagraphs(item, articleBodyForDisplay(item));
+    const displayBody=articleWidgetParagraphs(item, articleBodyForDisplay(item));
     const paragraphs=String(displayBody||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
     const bodyHtml=!isAiNews && paragraphs.length
       ? `<div class="gnw-article-body"><h4>기사 본문</h4>${paragraphs.map(p=>`<p>${escape(p).replaceAll('\\n','<br>')}</p>`).join('')}</div>`
@@ -2356,7 +2357,7 @@
     const detailTime = timeText(item);
     // Only the author credit changes; source still drives news categories and links.
     const detailByline = item.source === '개미지티피' ? '개매 FM' : item.source;
-    const detailCopy = marketDisplayCopy(item, isAiNews ? reutersWidgetParagraphs(item, item.body || item.summary || item.title) : item.title);
+    const detailCopy = marketDisplayCopy(item, isAiNews ? articleWidgetParagraphs(item, item.body || item.summary || item.title) : item.title);
     host.innerHTML=`
       <div class="gnw-detail-toolbar">
         <div class="gnw-detail-nav">
