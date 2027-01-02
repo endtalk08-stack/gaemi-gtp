@@ -221,7 +221,7 @@
 
 
 /* Latest news is one continuous inline flow. Never impose line count:
-   category, subject, complete title, article sector/industry and time. */
+   time, category, subject, complete title and article sector/industry. */
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__headline,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__headline {
   display:block;min-width:0;
@@ -254,7 +254,7 @@
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__taxonomy-themes:not([hidden]){margin-left:4px}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__article-age,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__article-age {
-  float:right;margin-left:6px;line-height:24px;white-space:nowrap;
+  float:none;display:inline-block;margin:0 6px 0 0;vertical-align:baseline;line-height:24px;white-space:nowrap;
 }
 
 /* Latest article titles are not checklist items. Keep the domestic popularity

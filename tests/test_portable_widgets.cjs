@@ -2766,7 +2766,7 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  assert.ok(cards()[0].querySelector('.kr-popular__first-line').contains(cards()[0].querySelector('.kr-popular__news-category')));
  assert.equal(cards()[0].querySelector('.kr-popular__article-track').firstElementChild.className,'market-stock-issue kr-popular__issue');
  assert.equal(cards()[0].querySelector('.kr-popular__issue').nextElementSibling.className,'kr-popular__taxonomy');
- assert.equal(cards()[0].querySelector('.kr-popular__first-line').lastElementChild.className,'kr-popular__article-age');
+ assert.equal(cards()[0].querySelector('.kr-popular__first-line').firstElementChild.className,'kr-popular__article-age');
  assert.equal(cards()[0].querySelector('.kr-popular__left-group').firstElementChild.className,'kr-popular__news-category');
  assert.equal(cards()[2].querySelector('.market-stock-name').textContent,'회사1');
  assert.equal(cards()[3].querySelector('.market-stock-name').textContent,'짧은 이름');
@@ -2830,7 +2830,7 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  assert.equal(cards()[5].querySelector('.kr-popular__issue').textContent,'유가 공급 전망');
  assert.equal(cards()[0].querySelector('.kr-popular__ticker').title,'KOSPI');
  w.Date.now=originalNow;
- assert.match(css,/kr-popular--us-news #krPopularRows \.kr-popular__article-age\{grid-column:2;grid-row:1;justify-self:end/);
+ assert.match(css,/\.kr-popular__article-age \{\s*float:none;display:inline-block;margin:0 6px 0 0;vertical-align:baseline/);
  d.querySelector('[data-kr-popular-toggle]').click();assert.equal(d.querySelector('[data-kr-popular-group-head]').hidden,true);
  dom.window.close();
 });
