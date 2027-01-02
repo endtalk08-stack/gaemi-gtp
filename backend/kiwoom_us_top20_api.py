@@ -696,7 +696,7 @@ def _featured_rank_identities():
     return found
 
 
-def _get_featured_stock_rows(items, *, resolve_missing=False):
+def _get_featured_stock_rows(items, *, resolve_missing=False, wanted_groups=None):
     """Separate featured slots from legacy candidate lists."""
     from backend.providers.kiwoom_us_industries import _call_once, _issuer_key
     by_symbol = {}
@@ -716,7 +716,7 @@ def _get_featured_stock_rows(items, *, resolve_missing=False):
                         by_symbol.setdefault(stock.get("symbol"), dict(stock))
     ranking = _featured_rank_identities()
     featured = {}
-    for group, wanted in _FEATURED_INDUSTRY_STOCKS.items():
+    for group, wanted in (wanted_groups or _FEATURED_INDUSTRY_STOCKS).items():
         selected = []
         for symbol, exchange in wanted.items():
             stock = by_symbol.get(symbol)
@@ -873,7 +873,9 @@ _FEATURED_CAPS = {"loaded": False, "day": None, "caps": {}, "done": set()}
 
 
 def _featured_approved():
-    return {symbol: exchange for group in _FEATURED_INDUSTRY_STOCKS.values()
+    from backend.providers.sector_map_registry import us_roster
+    groups=us_roster() or _FEATURED_INDUSTRY_STOCKS
+    return {symbol: exchange for group in groups.values()
             for symbol, exchange in group.items()}
 
 
@@ -975,7 +977,7 @@ def _start_featured_cap_refresh():
 def _refresh_featured_caps(*, now=None, fetch=None, path=None):
     """Background membership worker only; never per browser request.
 
-    The first pass of a pick day reads all 52 slots; later passes that day
+    The first pass of a pick day reads the registered slots; later passes that day
     read only the ones that failed. A failed read keeps the previous value.
     """
     day = _daily_pick_day(now)
@@ -1116,10 +1118,22 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
     else:
         result["items"] = [row for row in map(add_stocks, source.get("items", [])) if row]
     if view == "heatmap":
-        featured = _get_featured_stock_rows(result["items"], resolve_missing=resolve_featured)
+        from backend.providers.sector_map_registry import load_registry, us_roster
+        registered=load_registry()
+        roster=us_roster(registered) if registered else None
+        featured = _get_featured_stock_rows(result["items"], resolve_missing=resolve_featured,
+                                            **({"wanted_groups":roster} if roster else {}))
         for row in result["items"]:
             if row.get("key") in featured:
                 row["featured_stocks"] = featured[row["key"]]
+        if roster:
+            # Same existing heatmap response/quote pathway; legacy source rows
+            # are retained only for old clients until the frontend switches.
+            result["broad_sector_version"]="registered-11-sector-v2"
+            result["broad_sectors"]=[
+                {"key":group["key"],"name":group["label"],"etf":group["us_etf"],
+                 "stocks":featured.get(group["key"],[])}
+                for group in registered["groups"]]
     # Reuse today's already-verified tick rates; never replace them with a
     # vendor percentage calculated from a different regular-close session.
     from backend.us_quote_change import _session_open, _target
@@ -1168,7 +1182,7 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
     # Keep the official usa23000 industry return on each sector row.
     # The verified quote fallback below applies to constituent stocks only.
     overlaid = set()
-    for row in result["items"]:
+    for row in result["items"] + result.get("broad_sectors", []):
         for stock in row.get("stocks", []) + row.get("featured_stocks", []):
             if id(stock) in overlaid:
                 continue
@@ -1209,14 +1223,13 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
 
 
 def get_us_industry_stock_symbols():
-    """Subscribe the 52 heatmap stocks plus the explicitly targeted live symbols."""
+    """Subscribe the registered heatmap roster plus existing targeted live symbols."""
     _start_featured_cap_refresh()
     result = _get_us_industry_map_with_stocks("heatmap", resolve_featured=True)
-    approved = {symbol: exchange for group in _FEATURED_INDUSTRY_STOCKS.values()
-                for symbol, exchange in group.items()}
+    approved = _featured_approved()
     approved.update(_TARGETED_LIVE_STOCKS)
     symbols = dict(_TARGETED_LIVE_STOCKS)
-    for sector in result.get("items", []):
+    for sector in result.get("broad_sectors") or result.get("items", []):
         if not isinstance(sector, dict):
             continue
         for stock in sector.get("featured_stocks", []) + sector.get("stocks", []):

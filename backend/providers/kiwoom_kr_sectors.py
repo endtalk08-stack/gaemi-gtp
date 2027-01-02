@@ -105,6 +105,10 @@ CENTER_GROUP_COUNTS = (
 
 def center_representatives(path=None):
     """Reject incomplete, duplicate or unsorted selections; no remote reads."""
+    if path is None:
+        from backend.providers.sector_map_registry import korean_selection
+        selected=korean_selection()
+        if selected:return selected
     try:
         p = path or CENTER_REP_PATH
         if p.stat().st_size > 64000: return None

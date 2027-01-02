@@ -1,6 +1,6 @@
 /* Display-only projection of the versioned 11-sector/industry registry.
    Article topics are never overwritten; only already-registered tickers are resolved. */
-export const STOCK_CLASSIFICATIONS_KEY='private/industry/stock-classifications-v1.json';
+export const STOCK_CLASSIFICATIONS_KEY='private/industry/stock-classifications-v2.json';
 const cache=new WeakMap();
 const symbolOf=value=>{
   const s=String(value||'').trim().replace(/^\$/,'').replace(/\.(?:O|N|K)$/i,'').toUpperCase();
@@ -45,7 +45,7 @@ export function indexStockClassifications(data){
     return indices[market].get(symbol)||null;
   }};
 }
-async function readStockClassifications(env){
+export async function readStockClassifications(env){
   const binding=env?.DATA_R2;
   if(!binding||typeof binding.get!=='function')return null;
   const existing=cache.get(binding),now=Date.now();

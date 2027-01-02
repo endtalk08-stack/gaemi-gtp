@@ -34,6 +34,23 @@
   }
   function resolvedGroups(data){
     const rows=data?.fixed_groups;
+    const sectorNames=['정보기술','커뮤니케이션','경기소비재','금융','헬스케어','산업재','필수소비재','에너지','기초소재','유틸리티','부동산'];
+    if(Array.isArray(rows)&&rows.length===11&&rows.every((r,i)=>r?.label===sectorNames[i])){
+      const seen=new Set(),out=[];
+      const widths=[390,180,240,220,220,250,205,150,190,170,170];
+      for(let i=0;i<11;i++){
+        const row=rows[i],count=['에너지','유틸리티','부동산'].includes(row.label)?2:3;
+        if(!Array.isArray(row.stocks)||row.stocks.length!==count)return groups;
+        const stocks=[];
+        for(const stock of row.stocks){
+          const code=stock?.ticker,name=stock?.name;
+          if(typeof code!=='string'||!(/^[0-9][A-Z0-9]{5}$/).test(code)||seen.has(code)||typeof name!=='string'||!name.trim()||!finite(data.fixed_quotes?.[code]?.change_pct))return groups;
+          seen.add(code);stocks.push([code,name]);
+        }
+        out.push([row.label,String(widths[i]),count===2?'vertical':i===0?'left':'top',stocks]);
+      }
+      return seen.size===30?out:groups;
+    }
     if(!Array.isArray(rows)||rows.length!==groups.length)return groups;
     const seen=new Set(),out=[];
     for(let i=0;i<groups.length;i++){

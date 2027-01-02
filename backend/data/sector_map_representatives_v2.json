@@ -1,0 +1,674 @@
+{
+  "version": 1,
+  "as_of": "2027-01-02",
+  "source": "registered sector classification + one-time actual market cap screener; live quotes left to existing broker feeds",
+  "taxonomy_version": "tv-20270102-11-sector-reviewed-v2",
+  "groups": [
+    {
+      "key": "information_technology",
+      "label": "정보기술",
+      "us_etf": "XLK",
+      "US": [
+        {
+          "ticker": "AAPL",
+          "source_symbol": "NASDAQ:AAPL",
+          "name": "애플",
+          "industry": "통신 장비",
+          "sector": "정보기술",
+          "market_cap": 4902140637698,
+          "exchange": "ND"
+        },
+        {
+          "ticker": "MSFT",
+          "source_symbol": "NASDAQ:MSFT",
+          "name": "마이크로소프트",
+          "industry": "패키지 소프트웨어",
+          "sector": "정보기술",
+          "market_cap": 3396072913637,
+          "exchange": "ND"
+        },
+        {
+          "ticker": "NVDA",
+          "source_symbol": "NASDAQ:NVDA",
+          "name": "엔비디아",
+          "industry": "반도체",
+          "sector": "정보기술",
+          "market_cap": 3236400146484,
+          "exchange": "ND"
+        }
+      ],
+      "KR": [
+        {
+          "ticker": "005930",
+          "source_symbol": "KRX:005930",
+          "name": "삼성전자",
+          "industry": "반도체",
+          "sector": "정보기술",
+          "market_cap": 1128676440100098,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "000660",
+          "source_symbol": "KRX:000660",
+          "name": "SK하이닉스",
+          "industry": "반도체",
+          "sector": "정보기술",
+          "market_cap": 792613599121094,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "009150",
+          "source_symbol": "KRX:009150",
+          "name": "삼성전기",
+          "industry": "반도체",
+          "sector": "정보기술",
+          "market_cap": 63667840692401,
+          "exchange": "KRX"
+        }
+      ]
+    },
+    {
+      "key": "communication_services",
+      "label": "커뮤니케이션",
+      "us_etf": "XLC",
+      "US": [
+        {
+          "ticker": "GOOGL",
+          "source_symbol": "NASDAQ:GOOGL",
+          "name": "알파벳",
+          "industry": "인터넷 소프트웨어/서비스",
+          "sector": "커뮤니케이션",
+          "market_cap": 3417987319519,
+          "exchange": "ND"
+        },
+        {
+          "ticker": "SPCX",
+          "source_symbol": "NASDAQ:SPCX",
+          "name": "스페이스X",
+          "industry": "특수 통신",
+          "sector": "커뮤니케이션",
+          "market_cap": 2068939164864,
+          "exchange": "ND"
+        },
+        {
+          "ticker": "META",
+          "source_symbol": "NASDAQ:META",
+          "name": "메타",
+          "industry": "인터넷 소프트웨어/서비스",
+          "sector": "커뮤니케이션",
+          "market_cap": 1797369784759,
+          "exchange": "ND"
+        }
+      ],
+      "KR": [
+        {
+          "ticker": "017670",
+          "source_symbol": "KRX:017670",
+          "name": "SK텔레콤",
+          "industry": "무선 통신",
+          "sector": "커뮤니케이션",
+          "market_cap": 15725353279114,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "030200",
+          "source_symbol": "KRX:030200",
+          "name": "KT",
+          "industry": "주요 통신사",
+          "sector": "커뮤니케이션",
+          "market_cap": 11331467926025,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "032640",
+          "source_symbol": "KRX:032640",
+          "name": "LG유플러스",
+          "industry": "주요 통신사",
+          "sector": "커뮤니케이션",
+          "market_cap": 6268645410156,
+          "exchange": "KRX"
+        }
+      ]
+    },
+    {
+      "key": "consumer_discretionary",
+      "label": "경기소비재",
+      "us_etf": "XLY",
+      "US": [
+        {
+          "ticker": "AMZN",
+          "source_symbol": "NASDAQ:AMZN",
+          "name": "아마존",
+          "industry": "인터넷 소매",
+          "sector": "경기소비재",
+          "market_cap": 2919763321692,
+          "exchange": "ND"
+        },
+        {
+          "ticker": "TSLA",
+          "source_symbol": "NASDAQ:TSLA",
+          "name": "테슬라",
+          "industry": "자동차",
+          "sector": "경기소비재",
+          "market_cap": 1541536075908,
+          "exchange": "ND"
+        },
+        {
+          "ticker": "HD",
+          "source_symbol": "NYSE:HD",
+          "name": "홈디포",
+          "industry": "홈 인테리어 체인점",
+          "sector": "경기소비재",
+          "market_cap": 319173000914,
+          "exchange": "NY"
+        }
+      ],
+      "KR": [
+        {
+          "ticker": "005380",
+          "source_symbol": "KRX:005380",
+          "name": "현대차",
+          "industry": "자동차",
+          "sector": "경기소비재",
+          "market_cap": 72779045441294,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "000270",
+          "source_symbol": "KRX:000270",
+          "name": "기아",
+          "industry": "자동차",
+          "sector": "경기소비재",
+          "market_cap": 41583867028809,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "012330",
+          "source_symbol": "KRX:012330",
+          "name": "현대모비스",
+          "industry": "자동차 부품: OEM",
+          "sector": "경기소비재",
+          "market_cap": 40211836528778,
+          "exchange": "KRX"
+        }
+      ]
+    },
+    {
+      "key": "finance",
+      "label": "금융",
+      "us_etf": "XLF",
+      "US": [
+        {
+          "ticker": "BRKB",
+          "source_symbol": "NYSE:BRK.A",
+          "name": "버크셔 해서웨이",
+          "industry": "재산/상해 보험",
+          "sector": "금융",
+          "market_cap": 1246626637714,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "JPM",
+          "source_symbol": "NYSE:JPM",
+          "name": "JP모건",
+          "industry": "주요 은행",
+          "sector": "금융",
+          "market_cap": 810731083319,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "V",
+          "source_symbol": "NYSE:V",
+          "name": "비자",
+          "industry": "금융/렌탈/리스",
+          "sector": "금융",
+          "market_cap": 804597390164,
+          "exchange": "NY"
+        }
+      ],
+      "KR": [
+        {
+          "ticker": "402340",
+          "source_symbol": "KRX:402340",
+          "name": "SK스퀘어",
+          "industry": "금융지주회사",
+          "sector": "금융",
+          "market_cap": 90043147705078,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "032830",
+          "source_symbol": "KRX:032830",
+          "name": "삼성생명",
+          "industry": "생명/건강 보험",
+          "sector": "금융",
+          "market_cap": 48485191497803,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "105560",
+          "source_symbol": "KRX:105560",
+          "name": "KB금융",
+          "industry": "지역 은행",
+          "sector": "금융",
+          "market_cap": 48042569384766,
+          "exchange": "KRX"
+        }
+      ]
+    },
+    {
+      "key": "healthcare",
+      "label": "헬스케어",
+      "us_etf": "XLV",
+      "US": [
+        {
+          "ticker": "LLY",
+          "source_symbol": "NYSE:LLY",
+          "name": "일라이 릴리",
+          "industry": "의약품: 주요",
+          "sector": "헬스케어",
+          "market_cap": 1248114588998,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "JNJ",
+          "source_symbol": "NYSE:JNJ",
+          "name": "존슨앤드존슨",
+          "industry": "의약품: 주요",
+          "sector": "헬스케어",
+          "market_cap": 618895396914,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "ABBV",
+          "source_symbol": "NYSE:ABBV",
+          "name": "애브비",
+          "industry": "의약품: 주요",
+          "sector": "헬스케어",
+          "market_cap": 513987439659,
+          "exchange": "NY"
+        }
+      ],
+      "KR": [
+        {
+          "ticker": "207940",
+          "source_symbol": "KRX:207940",
+          "name": "삼성바이오로직스",
+          "industry": "바이오테크놀로지",
+          "sector": "헬스케어",
+          "market_cap": 77260467342377,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "068270",
+          "source_symbol": "KRX:068270",
+          "name": "셀트리온",
+          "industry": "바이오테크놀로지",
+          "sector": "헬스케어",
+          "market_cap": 51360735054016,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "196170",
+          "source_symbol": "KRX:196170",
+          "name": "알테오젠",
+          "industry": "바이오테크놀로지",
+          "sector": "헬스케어",
+          "market_cap": 13246741012573,
+          "exchange": "KRX"
+        }
+      ]
+    },
+    {
+      "key": "industrials",
+      "label": "산업재",
+      "us_etf": "XLI",
+      "US": [
+        {
+          "ticker": "GE",
+          "source_symbol": "NYSE:GE",
+          "name": "GE 에어로스페이스",
+          "industry": "항공우주 및 방위산업",
+          "sector": "산업재",
+          "market_cap": 352331664783,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "RTX",
+          "source_symbol": "NYSE:RTX",
+          "name": "RTX",
+          "industry": "항공우주 및 방위산업",
+          "sector": "산업재",
+          "market_cap": 280224829920,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "CAT",
+          "source_symbol": "NYSE:CAT",
+          "name": "캐터필러",
+          "industry": "트럭/건설/농기계",
+          "sector": "산업재",
+          "market_cap": 259794513721,
+          "exchange": "NY"
+        }
+      ],
+      "KR": [
+        {
+          "ticker": "373220",
+          "source_symbol": "KRX:373220",
+          "name": "LG에너지솔루션",
+          "industry": "전기 제품",
+          "sector": "산업재",
+          "market_cap": 85878000000000,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "028260",
+          "source_symbol": "KRX:028260",
+          "name": "삼성물산",
+          "industry": "엔지니어링 및 건설",
+          "sector": "산업재",
+          "market_cap": 46428842965674,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "012450",
+          "source_symbol": "KRX:012450",
+          "name": "한화에어로스페이스",
+          "industry": "항공우주 및 방위산업",
+          "sector": "산업재",
+          "market_cap": 38689488342285,
+          "exchange": "KRX"
+        }
+      ]
+    },
+    {
+      "key": "consumer_staples",
+      "label": "필수소비재",
+      "us_etf": "XLP",
+      "US": [
+        {
+          "ticker": "WMT",
+          "source_symbol": "NASDAQ:WMT",
+          "name": "월마트",
+          "industry": "식품 소매",
+          "sector": "필수소비재",
+          "market_cap": 975634707921,
+          "exchange": "ND"
+        },
+        {
+          "ticker": "COST",
+          "source_symbol": "NASDAQ:COST",
+          "name": "코스트코",
+          "industry": "식품 소매",
+          "sector": "필수소비재",
+          "market_cap": 466569884306,
+          "exchange": "ND"
+        },
+        {
+          "ticker": "KO",
+          "source_symbol": "NYSE:KO",
+          "name": "코카콜라",
+          "industry": "음료: 무알코올",
+          "sector": "필수소비재",
+          "market_cap": 401109365341,
+          "exchange": "NY"
+        }
+      ],
+      "KR": [
+        {
+          "ticker": "033780",
+          "source_symbol": "KRX:033780",
+          "name": "KT&G",
+          "industry": "토바코",
+          "sector": "필수소비재",
+          "market_cap": 16343354061127,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "278470",
+          "source_symbol": "KRX:278470",
+          "name": "에이피알",
+          "industry": "가정/개인 위생용품",
+          "sector": "필수소비재",
+          "market_cap": 11343761306763,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "090430",
+          "source_symbol": "KRX:090430",
+          "name": "아모레퍼시픽",
+          "industry": "가정/개인 위생용품",
+          "sector": "필수소비재",
+          "market_cap": 8280372485352,
+          "exchange": "KRX"
+        }
+      ]
+    },
+    {
+      "key": "energy",
+      "label": "에너지",
+      "us_etf": "XLE",
+      "US": [
+        {
+          "ticker": "XOM",
+          "source_symbol": "NYSE:XOM",
+          "name": "엑슨모빌",
+          "industry": "통합 석유",
+          "sector": "에너지",
+          "market_cap": 667891068106,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "CVX",
+          "source_symbol": "NYSE:CVX",
+          "name": "셰브론",
+          "industry": "통합 석유",
+          "sector": "에너지",
+          "market_cap": 424275557857,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "COP",
+          "source_symbol": "NYSE:COP",
+          "name": "코노코필립스",
+          "industry": "석유 및 가스 생산",
+          "sector": "에너지",
+          "market_cap": 164841138089,
+          "exchange": "NY"
+        }
+      ],
+      "KR": [
+        {
+          "ticker": "096770",
+          "source_symbol": "KRX:096770",
+          "name": "SK이노베이션",
+          "industry": "정유/마케팅",
+          "sector": "에너지",
+          "market_cap": 16610438171196,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "010950",
+          "source_symbol": "KRX:010950",
+          "name": "S-OIL",
+          "industry": "정유/마케팅",
+          "sector": "에너지",
+          "market_cap": 11445306762171,
+          "exchange": "KRX"
+        }
+      ]
+    },
+    {
+      "key": "materials",
+      "label": "기초소재",
+      "us_etf": "XLB",
+      "US": [
+        {
+          "ticker": "LIN",
+          "source_symbol": "NASDAQ:LIN",
+          "name": "린데",
+          "industry": "화학: 특수",
+          "sector": "기초소재",
+          "market_cap": 229137889416,
+          "exchange": "ND"
+        },
+        {
+          "ticker": "SCCO",
+          "source_symbol": "NYSE:SCCO",
+          "name": "서던코퍼",
+          "industry": "기타 금속/광물",
+          "sector": "기초소재",
+          "market_cap": 124512561875,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "NEM",
+          "source_symbol": "NYSE:NEM",
+          "name": "뉴몬트",
+          "industry": "귀금속",
+          "sector": "기초소재",
+          "market_cap": 110102520321,
+          "exchange": "NY"
+        }
+      ],
+      "KR": [
+        {
+          "ticker": "005490",
+          "source_symbol": "KRX:005490",
+          "name": "포스코홀딩스",
+          "industry": "스틸",
+          "sector": "기초소재",
+          "market_cap": 21624335403442,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "051910",
+          "source_symbol": "KRX:051910",
+          "name": "LG화학",
+          "industry": "화학: 특수",
+          "sector": "기초소재",
+          "market_cap": 21285579392242,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "010130",
+          "source_symbol": "KRX:010130",
+          "name": "고려아연",
+          "industry": "기타 금속/광물",
+          "sector": "기초소재",
+          "market_cap": 19761042142868,
+          "exchange": "KRX"
+        }
+      ]
+    },
+    {
+      "key": "utilities",
+      "label": "유틸리티",
+      "us_etf": "XLU",
+      "US": [
+        {
+          "ticker": "NEE",
+          "source_symbol": "NYSE:NEE",
+          "name": "넥스트에라 에너지",
+          "industry": "전력 회사",
+          "sector": "유틸리티",
+          "market_cap": 172503410950,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "SO",
+          "source_symbol": "NYSE:SO",
+          "name": "서던컴퍼니",
+          "industry": "전력 회사",
+          "sector": "유틸리티",
+          "market_cap": 107845491966,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "DUK",
+          "source_symbol": "NYSE:DUK",
+          "name": "듀크에너지",
+          "industry": "전력 회사",
+          "sector": "유틸리티",
+          "market_cap": 99085333842,
+          "exchange": "NY"
+        }
+      ],
+      "KR": [
+        {
+          "ticker": "015760",
+          "source_symbol": "KRX:015760",
+          "name": "한국전력",
+          "industry": "전력 회사",
+          "sector": "유틸리티",
+          "market_cap": 17461422167969,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "036460",
+          "source_symbol": "KRX:036460",
+          "name": "한국가스공사",
+          "industry": "가스 유통업체",
+          "sector": "유틸리티",
+          "market_cap": 3089770202637,
+          "exchange": "KRX"
+        }
+      ]
+    },
+    {
+      "key": "real_estate",
+      "label": "부동산",
+      "us_etf": "XLRE",
+      "US": [
+        {
+          "ticker": "WELL",
+          "source_symbol": "NYSE:WELL",
+          "name": "웰타워",
+          "industry": "부동산 투자 신탁",
+          "sector": "부동산",
+          "market_cap": 188545078126,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "PLD",
+          "source_symbol": "NYSE:PLD",
+          "name": "프롤로지스",
+          "industry": "부동산 투자 신탁",
+          "sector": "부동산",
+          "market_cap": 123951231552,
+          "exchange": "NY"
+        },
+        {
+          "ticker": "EQIX",
+          "source_symbol": "NASDAQ:EQIX",
+          "name": "이퀴닉스",
+          "industry": "부동산 투자 신탁",
+          "sector": "부동산",
+          "market_cap": 103860521578,
+          "exchange": "ND"
+        }
+      ],
+      "KR": [
+        {
+          "ticker": "395400",
+          "source_symbol": "KRX:395400",
+          "name": "SK리츠",
+          "industry": "부동산 투자 신탁",
+          "sector": "부동산",
+          "market_cap": 1583352781982,
+          "exchange": "KRX"
+        },
+        {
+          "ticker": "012630",
+          "source_symbol": "KRX:012630",
+          "name": "HDC",
+          "industry": "부동산 개발",
+          "sector": "부동산",
+          "market_cap": 1099207382011.0001,
+          "exchange": "KRX"
+        }
+      ]
+    }
+  ]
+}
