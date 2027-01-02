@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/beincrypto_live_editor_probe_20270102.py",
-  "request_id": "beinliveeditor20270102",
+  "path": "ops/do-gateway/beincrypto_live_simple_editor_20270102.py",
+  "request_id": "beinsimplelive20270102",
   "timeout": 75
 }
