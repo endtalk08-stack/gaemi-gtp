@@ -390,7 +390,7 @@ def source_topic(headline,taxonomy=None):
 
 # Broad market domains are source evidence, not AI categories. Fallbacks are
 # ordered after the more specific existing stock/sector/index rules.
-_POLICY_ACTOR = re.compile(r"정부|당국|중앙은행|재무부|기획재정부|산업통상부|백악관|대통령|총리|재무장관|정부\s*관계자|의회|위원회", re.I)
+_POLICY_ACTOR = re.compile(r"정부|당국|중앙은행|재무부|기획재정부|산업통상부|백악관|대통령|총리|재무장관|정부\s*관계자|의회|위원회|미국|한국|중국|일본|유럽연합|EU|영국|러시아|인도", re.I)
 _POLICY_EVENT = re.compile(r"시장\s*(?:불안|안정|변동성|대응)|금융\s*시장|외환\s*시장|자원\s*수급|원유\s*수급|경제\s*대책|수출\s*(?:규제|제한|통제)|수입\s*규제|경제\s*제재|통상\s*(?:협상|정책)|(?:AI\s*칩|반도체|첨단\s*기술).{0,28}(?:접근|수출)\s*(?:제한|통제|규제)", re.I)
 _SUMMIT = re.compile(r"\bG\s*(?:7|20)\b|주요\s*(?:7|20)개국|APEC|BRICS|브릭스|유엔\s*안보리", re.I)
 _DIPLOMACY = re.compile(r"정상\s*회담|정상\s*회의|재무장관\s*회의|공동\s*성명|외교\s*(?:협상|갈등)|회담|회의|협상|합의|제재|공동\s*선언|정상\s*만남", re.I)
