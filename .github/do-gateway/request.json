@@ -1,5 +1,5 @@
 {
   "operation": "deploy",
-  "path": "backend/kr_sector_why_up.py",
-  "target": "backend/kr_sector_why_up.py"
+  "path": "backend/kr_popular_full10_test.py",
+  "target": "backend/kr_popular_full10_test.py"
 }
