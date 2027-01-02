@@ -1,5 +1,6 @@
 {
-  "operation": "deploy",
-  "path": "backend/us_beincrypto_ko.py",
-  "target": "backend/us_beincrypto_ko.py"
+  "operation": "run",
+  "path": "ops/do-gateway/pause_beincrypto_publication_review_20270102.py",
+  "request_id": "beinreviewhold20270102",
+  "timeout": 30
 }
