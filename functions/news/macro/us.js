@@ -383,7 +383,7 @@ async function enabledReutersItems(env) {
     const mainCategories=new Set(['시장','종목','업종','테마']);
     return data.items.slice(0,200).filter(row => row?.provider === 'Reuters' && row.source === OWN_SOURCE &&
       mainCategories.has(row.main_category) && (ARTICLE_MIDDLE_CATEGORIES.has(row.category) || ['업종','테마'].includes(row.category)) && row.article_format === 'ai_body' &&
-      text(row.body,6000) && text(row.keyword,100) && Number.isFinite(Date.parse(row.source_published_at)) &&
+      text(row.body,6000) && (row.main_category === '시장' || text(row.keyword,100)) && Number.isFinite(Date.parse(row.source_published_at)) &&
       Date.parse(row.published_at) <= now + 300000 && Date.parse(row.published_at) >= now - 86400000);
   } catch (_) { return []; }
 }
@@ -445,6 +445,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
       ...(raw.main_category ? {main_category:raw.main_category} : {}),
       ...(raw.provider === 'Reuters' ? { provider: 'Reuters', main_category: raw.main_category,
         source_published_at: raw.source_published_at, markets: list(raw.markets,10,30),
+        ...(raw.main_category === '시장' && !text(raw.keyword,60) ? { issues: [] } : {}),
         tickers: raw.main_category === '시장' ? [] : list(raw.tickers,20,12), url: /^https:\/\/kr\.tradingview\.com\/news\//.test(raw.url || '') ? raw.url : '' } : {}),
       ...(raw.provider === 'Quartr' ? {provider:'Quartr', main_category:'종목',source_published_at:raw.source_published_at,
         issues:[text(raw.keyword,60)],url:/^https:\/\/www\.tradingview\.com\/news\//.test(raw.url || '')?raw.url:''} : {}) };

@@ -273,6 +273,7 @@ def collect(db,now,stats,getter=tv,scope_loader=top30_universe):
         except Exception as e:stats["detail_error_"+type(e).__name__]+=1
     requeue_source_classification(db,now,scope,stats)
     requeue_verified_market_rejections(db,now,scope,stats)
+    recover_complete_market_articles(db,now,scope,stats)
     p.log("REUTERS_COLLECT",dict(stats))
     return scope
 
@@ -303,6 +304,18 @@ def requeue_verified_market_rejections(db,now,scope,stats):
         inp["_market_editorial_v2"]=True
         db.execute("UPDATE news SET status='queued',input=?,ticker=? WHERE id=?",(json.dumps(inp,ensure_ascii=False),inp["ticker"],ident))
         stats["market_relevance_requeued"]+=1
+    db.commit()
+
+def recover_complete_market_articles(db,now,scope,stats):
+    """Release complete source-verified market summaries held only for missing optional metadata."""
+    rows=db.execute("SELECT id,input,result FROM news WHERE status='needs_editorial_review' AND created>? AND analyzed_at>=?",(now-SOURCE_MAX_AGE,max(now-p.DAY,RESUME_AFTER))).fetchall()
+    for ident,raw,result in rows:
+        inp=scoped_input(json.loads(raw or "{}"),scope);pair=classify_reuters(inp)
+        if not pair or pair[0]!="시장" or not inp.get("body"):continue
+        x=json.loads(result or "{}")
+        if classify_generated(x,inp)!="private_ready":continue
+        db.execute("UPDATE news SET status='private_ready',result=? WHERE id=?",(json.dumps(x,ensure_ascii=False),ident))
+        stats["market_complete_recovered"]+=1
     db.commit()
 
 def reserve(db,amount,now):
@@ -477,15 +490,15 @@ def classify_reuters(inp):
     return None
 
 
-def valid_content(x):
+def valid_content(x, *, require_keyword=True):
     lines=x.get("lines")
-    return x.get("publish") is True and bool(p.clean(x.get("title"))) and bool(p.clean(x.get("keyword"))) and isinstance(lines,list) and bool(lines) and all(isinstance(v,str) and p.clean(v) for v in lines)
+    return x.get("publish") is True and bool(p.clean(x.get("title"))) and (not require_keyword or bool(p.clean(x.get("keyword")))) and isinstance(lines,list) and bool(lines) and all(isinstance(v,str) and p.clean(v) for v in lines)
 
 
 def valid(x):
     main=x.get("main_category");cat=x.get("category")
     if main not in MAINS or cat not in set(MIDDLE_CATEGORIES) | {"업종","테마"}:return False
-    return valid_content(x)
+    return valid_content(x,require_keyword=main!="시장")
 
 
 def classify_generated(x, inp):
@@ -498,7 +511,7 @@ def classify_generated(x, inp):
     # is an editor, not a second relevance gate. Missing output stays private.
     if pair and pair[0]=="시장":x["publish"]=True
     elif x.get("publish") is not True:return "rejected"
-    if not valid_content(x):return "needs_editorial_review"
+    if not valid_content(x,require_keyword=not (pair and pair[0]=="시장")):return "needs_editorial_review"
     if not pair:return "needs_classification"
     return "private_ready"
 
@@ -633,7 +646,7 @@ def feed(db,now,*,scope=None):
     for ident,created,inp,out,analyzed,url in db.execute("SELECT id,created,input,result,analyzed_at,source_url FROM news WHERE status='private_ready' AND analyzed_at>=? AND created>? ORDER BY analyzed_at DESC LIMIT 200",(max(now-p.DAY,RESUME_AFTER),now-SOURCE_MAX_AGE)):
         r,x=scoped_input(json.loads(inp),scope),json.loads(out)
         pair=scoped_category(r,scope)
-        if not pair:continue
+        if not pair or not r.get("body"):continue
         x["main_category"],x["category"]=pair
         if not valid(x):continue
         topic=source_topic(r.get("headline",""))
@@ -660,7 +673,7 @@ def feed(db,now,*,scope=None):
             x["keyword"]="항공사 쿠바행 항공편 중단"
         body="\n\n".join(p.clean(s) for s in x["lines"])
         iso=lambda t:dt.datetime.fromtimestamp(t,dt.timezone.utc).isoformat()
-        items.append({**reuters_taxonomy(x,taxonomy),"id":p.digest("reuters:"+ident)[:16],"source":"개미지티피","provider":"Reuters","publication_enabled":True,"title":p.clean(x["title"]),"category":x["category"],"main_category":x["main_category"],"article_format":"ai_body","body":body,"summary":body,"keyword":p.clean(x["keyword"])[:100],"issues":[p.clean(x["keyword"])[:100]],"tickers":r.get("tickers",[])[:20],"markets":[s for s in x.get("markets",[]) if isinstance(s,str) and s in MARKETS][:10] if isinstance(x.get("markets"),list) else [],"published_at":iso(analyzed),"source_published_at":iso(created),"ai_analyzed_at":iso(analyzed),"url":url})
+        items.append({**reuters_taxonomy(x,taxonomy),"id":p.digest("reuters:"+ident)[:16],"source":"개미지티피","provider":"Reuters","publication_enabled":True,"title":p.clean(x["title"]),"category":x["category"],"main_category":x["main_category"],"article_format":"ai_body","body":body,"summary":body,"keyword":p.clean(x.get("keyword"))[:100],"issues":[p.clean(x.get("keyword"))[:100]] if p.clean(x.get("keyword")) else [],"tickers":r.get("tickers",[])[:20],"markets":[s for s in x.get("markets",[]) if isinstance(s,str) and s in MARKETS][:10] if isinstance(x.get("markets"),list) else [],"published_at":iso(analyzed),"source_published_at":iso(created),"ai_analyzed_at":iso(analyzed),"url":url})
     # For separate brief/full Reuters versions of the same fact, retain the newer
     # source article. Unrelated stories about the same sector never match by category alone.
     unique=[]
