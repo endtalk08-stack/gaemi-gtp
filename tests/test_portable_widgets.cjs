@@ -2871,7 +2871,9 @@ test('broadcast US popularity uses verified 1–20 rank, exact own tags and arti
  assert.match(css,/\.gtv\.kr-popular--typography\.kr-popular--us-news\.kr-popular--us-popular-rank #krPopularRows > \.market-stock-row :is\(\.market-stock-name,\.kr-popular__rate\)\s*\{\s*font-size:var\(--popular-quote-font\)!important;line-height:var\(--popular-quote-line\)!important;\s*font-weight:var\(--gtp-quote-weight,700\)!important;letter-spacing:-\.3px/);
  assert.match(css,/--popular-quote-font:var\(--gtp-quote-size,16px\);--popular-quote-line:20px/);
  assert.match(css,/--popular-quote-font:21px;--popular-quote-line:24px/);
- assert.equal(first.querySelector('.kr-popular__taxonomy-sector').textContent,'금융');
+ assert.equal(first.querySelector('.kr-popular__taxonomy-sector'),null);
+ assert.match(css,/\.gtv\.kr-popular--us-popular-rank #krPopularRows \.kr-popular__rate\[data-direction="up"\]\{color:#26a69a\}/);
+ assert.match(css,/\.gtv\.kr-popular--us-popular-rank #krPopularRows \.kr-popular__rate\[data-direction="down"\]\{color:#ef5350\}/);
  assert.equal(first.querySelector('.kr-popular__taxonomy-themes').textContent,'주요 은행');
  assert.deepEqual([...first.querySelector('.kr-popular__article-track').children].map(n=>n.className),['kr-popular__taxonomy','market-stock-issue kr-popular__issue','kr-popular__article-age']);
  assert.equal(first.querySelector('.kr-popular__issue').textContent,'실제 기사 제목');assert.equal(first.querySelector('.kr-popular__article-age').textContent,'1분전');
@@ -3997,4 +3999,24 @@ test('domestic HTS map headers use all existing cap-weighted quotes and live col
  assert.equal(h.querySelector('.krbd-group-rate').textContent,'—');
  assert.equal(root.querySelectorAll('.krbd-stock-grid [data-quote-id]').length,30);
  }finally{dom.window.close();}
+});
+
+
+test('US popular compact display shortens known issuers only, preserves full names and hides broad sectors',()=>{
+ const dom=new JSDOM('<html data-recording-snapshot><body><div id="p"></div></body></html>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+ const w=dom.window,d=w.document;w.eval(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'));
+ const host=d.querySelector('#p'),items=[
+ {rank:1,symbol:'CDTG',name:'CDT 인바이런멘틀 테크놀로지 인베스트먼',change_pct:1,sector:'산업재',themes:['산업용 기계']},
+ {rank:2,symbol:'WNW',name:'메이우 테크놀로지',change_pct:-1,sector:'경기소비재',themes:['인터넷 소매']},
+ {rank:3,symbol:'SOXL',name:'미국 반도체 3배 디렉시온 ETF',change_pct:1,sector:'반도체',themes:[]},
+ {rank:4,symbol:'AAPL',name:'애플',change_pct:1,sector:'정보기술',themes:['통신 장비']}];
+ w.GaemiGTPPopularWidgetSnapshot.render(host,{items},'us',0);
+ const rows=[...host.querySelectorAll('#krPopularRows > li')];
+ assert.deepEqual(rows.map(r=>r.querySelector('.market-stock-name').textContent),['CDT','메이우','SOXL','애플']);
+ assert.deepEqual(rows.map(r=>r.querySelector('.market-stock-name').title),items.map(r=>r.name));
+ assert.deepEqual(rows.map(r=>r.dataset.popularStock),items.map(r=>r.symbol));
+ assert.equal(host.querySelectorAll('.kr-popular__taxonomy-sector').length,0);
+ assert.equal(rows[0].querySelector('.kr-popular__taxonomy-themes').textContent,'산업용 기계');
+ assert.equal(rows[2].querySelector('.kr-popular__taxonomy').hidden,true);
+ dom.window.close();
 });
