@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"backend/providers/sector_map_registry.py","target":"backend/providers/sector_map_registry.py"}
