@@ -1,5 +1,5 @@
 {
   "operation": "deploy",
-  "path": "backend/us_earnings_calls.py",
-  "target": "backend/us_earnings_calls.py"
+  "path": "backend/us_sector_why_up.py",
+  "target": "backend/us_sector_why_up.py"
 }
