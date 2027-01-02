@@ -588,15 +588,15 @@
 .kr-sector-group-name {overflow:hidden;text-overflow:ellipsis}
 .kr-sector-group-rate{flex:none;font-variant-numeric:tabular-nums}
 .kr-sector-tiles {min-height:0;display:grid;grid-template-columns:1.1fr 1fr;grid-template-rows:1fr 1fr;gap:1px}
-.kr-sector-tile {background:#4b4331;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px;padding:4px;min-width:0;min-height:0;overflow:hidden;container-type:inline-size;color:white;font-weight:700}
-.kr-sector-tile[data-intensity="2"] {background:#645537}
-.kr-sector-tile[data-intensity="3"] {background:#78633f}
-.kr-sector-tile[data-intensity="4"] {background:#927a47}
-/* Signed constituent rates follow the existing market-map blue/neutral palette. */
-.kr-sector-tile[data-direction="down"] {background:#2f3a52}
-.kr-sector-tile[data-direction="down"][data-intensity="2"] {background:#3f5072}
-.kr-sector-tile[data-direction="down"][data-intensity="3"] {background:#566c96}
-.kr-sector-tile[data-direction="down"][data-intensity="4"] {background:#667fae}
+.kr-sector-tile {background:#35473d;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px;padding:4px;min-width:0;min-height:0;overflow:hidden;container-type:inline-size;color:white;font-weight:700}
+.kr-sector-tile[data-intensity="2"] {background:#567556}
+.kr-sector-tile[data-intensity="3"] {background:#6e8e65}
+.kr-sector-tile[data-intensity="4"] {background:#6e8e65}
+/* Domestic constituent tiles use the US broadcast heatmap palette. */
+.kr-sector-tile[data-direction="down"] {background:#4c383e}
+.kr-sector-tile[data-direction="down"][data-intensity="2"] {background:#814951}
+.kr-sector-tile[data-direction="down"][data-intensity="3"] {background:#9a555c}
+.kr-sector-tile[data-direction="down"][data-intensity="4"] {background:#9a555c}
 .kr-sector-tile[data-direction="flat"] {background:#35363a}
 .kr-sector-tile-1 {grid-row:span 2}
 .kr-sector-tile:only-child {grid-column:1/-1}
@@ -614,8 +614,8 @@
 }
 
 /* Only the domestic industry heading changes hue, not the stock tiles. */
-.kr-sector-group-head[data-direction="up"] :is(.kr-sector-group-name,.kr-sector-group-rate){color:#cbb067}
-.kr-sector-group-head[data-direction="down"] :is(.kr-sector-group-name,.kr-sector-group-rate){color:#7F9CD6}
+.kr-sector-group-head[data-direction="up"] :is(.kr-sector-group-name,.kr-sector-group-rate){color:var(--gtp-market-up,#26a69a)}
+.kr-sector-group-head[data-direction="down"] :is(.kr-sector-group-name,.kr-sector-group-rate){color:var(--gtp-market-down,#ef5350)}
 .kr-sector-group-head[data-direction="flat"] :is(.kr-sector-group-name,.kr-sector-group-rate){color:#b6b6b6}
 
 /* A domestic sector grid must also resize when the hidden US map is in its narrow row layout. */
@@ -644,7 +644,7 @@
   position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
   text-align:center;gap:0;padding:0 4px;color:#f4f4f4;
   font-weight:700;line-height:1.04;min-width:0;min-height:0;overflow:hidden;
-  background:#514731;transition:background-color .3s ease;
+  background:#35473d;transition:background-color .3s ease;
 }
 .kr-sector-grid[data-layout="ranked"] .kr-sector-index:first-child {grid-row:span 2}
 .kr-sector-grid[data-layout="ranked"] .kr-sector-index {font-size:clamp(22px,5.5cqi,34px)}
@@ -682,11 +682,11 @@
 .kr-sector-grid[data-layout="ranked"] :is(.kr-sector-stock-name,.kr-sector-stock-rate) {
   font-size:inherit;line-height:1.04;overflow-wrap:anywhere;
 }
-.kr-sector-grid[data-layout="ranked"] :is(.kr-sector-index,.kr-sector-group-head,.kr-sector-tile)[data-intensity="2"] {background:#78633c}
-.kr-sector-grid[data-layout="ranked"] :is(.kr-sector-index,.kr-sector-group-head,.kr-sector-tile)[data-intensity="3"] {background:#a88b4f}
-.kr-sector-grid[data-layout="ranked"] :is(.kr-sector-index,.kr-sector-group-head,.kr-sector-tile)[data-direction="down"] {background:#2f3a52}
-.kr-sector-grid[data-layout="ranked"] :is(.kr-sector-index,.kr-sector-group-head,.kr-sector-tile)[data-direction="down"][data-intensity="2"] {background:#3f5072}
-.kr-sector-grid[data-layout="ranked"] :is(.kr-sector-index,.kr-sector-group-head,.kr-sector-tile)[data-direction="down"][data-intensity="3"] {background:#566c96}
+.kr-sector-grid[data-layout="ranked"] :is(.kr-sector-index,.kr-sector-group-head,.kr-sector-tile)[data-intensity="2"] {background:#567556}
+.kr-sector-grid[data-layout="ranked"] :is(.kr-sector-index,.kr-sector-group-head,.kr-sector-tile)[data-intensity="3"] {background:#6e8e65}
+.kr-sector-grid[data-layout="ranked"] :is(.kr-sector-index,.kr-sector-group-head,.kr-sector-tile)[data-direction="down"] {background:#4c383e}
+.kr-sector-grid[data-layout="ranked"] :is(.kr-sector-index,.kr-sector-group-head,.kr-sector-tile)[data-direction="down"][data-intensity="2"] {background:#814951}
+.kr-sector-grid[data-layout="ranked"] :is(.kr-sector-index,.kr-sector-group-head,.kr-sector-tile)[data-direction="down"][data-intensity="3"] {background:#9a555c}
 .kr-sector-grid[data-layout="ranked"] :is(.kr-sector-index,.kr-sector-group-head,.kr-sector-tile)[data-direction="flat"] {background:#35363a}
 @media(max-width:767px){
   .kr-sector-grid[data-layout="ranked"] {grid-template-columns:1fr;grid-template-rows:repeat(5,250px);overflow-y:auto}
