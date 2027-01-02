@@ -336,12 +336,12 @@ class EtfIndustryMapTests(unittest.TestCase):
         existing = {x["symbol"] for sector in original for x in sector["stocks"]}
         rank = {s: row for s, row in rows.items() if s not in existing and s != "IREN"}
         rank["UNRELATED"] = {"symbol": "UNRELATED", "exchange": "ND", "name": "Other"}
-        self.assertEqual(len(wanted), 52)
+        self.assertEqual(len(wanted), 50)
         with patch.object(api, "_featured_rank_identities", return_value=rank), \
              patch.object(industries, "_call_once", return_value={
                  "stk_cd": "IREN", "stex_tp": "ND", "stk_nm": "아이렌"}) as lookup:
             partial = api._get_featured_stock_rows(original)
-            self.assertEqual(sum(len(group) for group in partial.values()), 51)
+            self.assertEqual(sum(len(group) for group in partial.values()), 49)
             lookup.assert_not_called()
             complete = api._get_featured_stock_rows(original, resolve_missing=True)
             lookup.assert_called_once_with("usa20100", {"stex_tp": "ND", "stk_cd": "IREN"})
@@ -372,7 +372,8 @@ class EtfIndustryMapTests(unittest.TestCase):
         load.assert_not_called()  # the registered universe no longer depends on a retired sector lookup
         caps.assert_called_once_with()
         self.assertEqual(selected, approved)
-        self.assertEqual(len(selected), 35)
+        self.assertEqual(len(selected), 23)
+        self.assertFalse(set(selected) & {"RTX", "CAT", "LIN", "WELL", "NEE", "COP", "SCCO", "PLD", "NEM", "SO", "EQIX", "DUK", "HOOD"})
         self.assertEqual(selected["HD"], "NY")
         self.assertEqual(selected["CIEN"], "NY")
         self.assertEqual(selected["BRKB"], "NY")
@@ -402,14 +403,14 @@ class EtfIndustryMapTests(unittest.TestCase):
         self.assertEqual(len(result["broad_sectors"]),11)
         self.assertEqual([g["name"] for g in result["broad_sectors"]],[g["label"] for g in registry["groups"]])
         rows=[s for g in result["broad_sectors"] for s in g["stocks"]]
-        self.assertEqual(len(rows),33)
+        self.assertEqual(len(rows),21)
         self.assertTrue(all(s["market_cap_source"]=="registered-selection" and s["change_pct"] is None for s in rows))
         self.assertEqual(len(second["broad_sectors"]),11)
 
     def _fresh_caps_state(self):
         return patch.dict(api._FEATURED_CAPS, {"loaded": True, "day": None, "caps": {}, "done": set()})
 
-    def test_featured_caps_read_all_33_once_per_pick_day_and_retry_only_failures(self):
+    def test_featured_caps_read_all_21_once_per_pick_day_and_retry_only_failures(self):
         import tempfile as _tempfile
         from datetime import datetime as _dt, timezone as _tz
         from pathlib import Path as _Path
@@ -417,28 +418,28 @@ class EtfIndustryMapTests(unittest.TestCase):
         calls = []
         def fetch(symbol, exchange):
             calls.append((symbol, exchange))
-            return None if symbol == "BRKB" and len(calls) <= 33 else 1e9 + len(calls)
+            return None if symbol == "BRKB" and len(calls) <= 21 else 1e9 + len(calls)
         day1 = _dt(2026, 12, 16, 1, 0, tzinfo=_tz.utc)   # 10:00 KST
         with _tempfile.TemporaryDirectory() as folder, self._fresh_caps_state():
             path = _Path(folder) / "caps.json"
             api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
-            self.assertEqual(len(calls), 33)
+            self.assertEqual(len(calls), 21)
             self.assertEqual(set(calls), set(wanted.items()))
             caps = api._featured_caps(path)
-            self.assertEqual(len(caps), 32)
+            self.assertEqual(len(caps), 20)
             self.assertNotIn("BRKB", caps)
             api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
-            self.assertEqual(calls[33:], [("BRKB", "NY")])
-            self.assertEqual(len(api._featured_caps(path)), 33)
+            self.assertEqual(calls[21:], [("BRKB", "NY")])
+            self.assertEqual(len(api._featured_caps(path)), 21)
             api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
-            self.assertEqual(len(calls), 34)
+            self.assertEqual(len(calls), 22)
             saved = api._read_featured_caps(path)
             self.assertEqual(saved["day"], "2026-12-16")
-            self.assertEqual(len(saved["caps"]), 33)
+            self.assertEqual(len(saved["caps"]), 21)
             # A restart reads the file instead of calling Kiwoom again.
             with patch.dict(api._FEATURED_CAPS, {"loaded": False, "day": None, "caps": {}, "done": set()}):
                 api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
-                self.assertEqual(len(calls), 34)
+                self.assertEqual(len(calls), 22)
                 self.assertEqual(api._featured_caps(path), saved["caps"])
             # Next pick day reads all again; a failed read keeps yesterday's value.
             day2 = _dt(2026, 12, 17, 1, 0, tzinfo=_tz.utc)
@@ -448,7 +449,7 @@ class EtfIndustryMapTests(unittest.TestCase):
                     raise RuntimeError("kiwoom down")
                 return 5e9
             api._refresh_featured_caps(now=day2, fetch=failing, path=path)
-            self.assertEqual(len(calls), 34 + 33)
+            self.assertEqual(len(calls), 22 + 21)
             caps = api._featured_caps(path)
             self.assertEqual(caps["NVDA"], saved["caps"]["NVDA"])
             self.assertEqual(caps["AAPL"], 5e9)
