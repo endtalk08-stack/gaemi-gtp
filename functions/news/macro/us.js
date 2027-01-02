@@ -23,7 +23,7 @@ const BITCOIN_KEY = 'news/stocks/us/BITCOINOWN.json';
 // is no longer read, so articles already written there are not shown.
 // Independent operator-enabled corporate-news feed; never reads the private database.
 const ALPACA_KEY = 'news/stocks/us/ALPACAOWN.json';
-const ALPACA_CATEGORIES = new Set(['계약','제품','재무','인수합병','경영','법률','수급','움직임','일정']);
+const ALPACA_CATEGORIES = new Set(['계약','제품','재무','인수합병','경영','법률','수급','움직임','일정','정책']);
 const OWN_SOURCE = '개미지티피';
 // TradingView category-title feed is intentionally excluded. Official-source and own news remain.
 // 소분류 names written by backend/news_rules.py (and the older long names, mapped in the widget).
@@ -359,13 +359,13 @@ async function enabledAlpacaItems(env) {
     const now = Date.now();
     return data.items.slice(0, 200).filter(row =>
       row && row.source === OWN_SOURCE && ALPACA_CATEGORIES.has(row.category) &&
-      Array.isArray(row.tickers) && row.tickers.length > 0 &&
+      Array.isArray(row.tickers) && (row.category === '정책' || row.tickers.length > 0) &&
       Date.parse(row.published_at) <= now + 300000 && Date.parse(row.published_at) >= now - 86400000
     ).map(row => ({
       id: row.id, source: OWN_SOURCE, category: row.category,
       title: row.title, summary: row.summary, body: row.body, article_format: row.article_format, company_profiles: row.company_profiles, url: '', published_at: row.published_at,
       ai_analyzed_at: row.ai_analyzed_at,
-      tickers: row.tickers, issues: row.issues, keyword: row.keyword, markets: [],
+      tickers: row.category === '정책' ? [] : row.tickers, issues: row.issues, keyword: row.keyword, markets: [],
       related_sectors: row.related_sectors, related_sector_ids: row.related_sector_ids,
       related_themes: row.related_themes, related_theme_ids: row.related_theme_ids,
       taxonomy_version: row.taxonomy_version

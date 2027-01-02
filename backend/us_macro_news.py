@@ -930,6 +930,15 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
         if row.get("source") == "FinancialJuice" and row.get("category") != WIRE_CATEGORY:
             row["rule_category"] = row.get("rule_category") or row.get("category") or ""
             row["category"] = WIRE_CATEGORY
+    # Recheck only legacy wire rows carrying the old broad flow label. Preserve the article, time and keyword.
+    for row in items:
+        if row.get("source") != "FinancialJuice" or row.get("rule_category") not in {"수급","수급·내부자"}:
+            continue
+        heading = row.get("title_en") or ""
+        if heading and not news_rules.financial_flow(heading):
+            revised = (news_rules.classify(heading) or {}).get("category") or ""
+            row["rule_category"] = revised if revised not in {"수급","제품"} else ""
+            removed_wire_posts = True
     # Repair only previously saved, positively identified misleading keywords.
     for row in items:
         if row.get("source") != "FinancialJuice" or not row.get("headline_keyword"):

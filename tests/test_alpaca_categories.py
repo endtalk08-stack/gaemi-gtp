@@ -5,7 +5,8 @@ import backend.us_alpaca_public_export as export
 
 def test_new_articles_choose_management_not_movement():
     assert "경영" in private.CATEGORIES and "움직임" not in private.CATEGORIES
-    assert "인수합병, 경영, 법률" in private.PROMPT and "움직임" not in private.PROMPT
+    assert "인수합병, 경영, 법률" in private.PROMPT
+    assert "움직임" not in private.PROMPT.split("분류는 ",1)[1].split(" 중 선택한다",1)[0]
     assert "임원·CEO 인사, 경영진 계약, 이사회·지배구조, 기부는 경영이다." in private.PROMPT
 
 

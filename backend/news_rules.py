@@ -15,6 +15,7 @@ Rules are checked top to bottom; the first match wins.
 from __future__ import annotations
 
 import re
+from backend.us_alpaca_public_export import FLOW_EVENT, OWNERSHIP_DISCLOSURE, financial_flow
 
 # Noise that never becomes news: paid analysis, order imbalances, option expiries, routine fixings,
 # sentiment gauges, and repeated civil-defence alerts.
@@ -68,7 +69,8 @@ STOCK_RULES = [
     ("인수합병", r"\bacquir|\bacquisition\b|\bmerger\b|\bmerge\b|\btakeover\b|\bbuyout\b|\bCEO\b|\bresign|\bsteps? down\b|\blayoff|\bjob cuts?\b|\brestructur"),
     ("재무", r"\bbuyback\b|\brepurchase\b|\bdividend\b|\boffering\b|\bstock split\b|\bconsolidation\b|\bdebt\b|\bbonds? sale\b|\braises? \$"),
     ("법률", r"\bsues?\b|\bsued\b|\blawsuit\b|\bcountersues?\b|\bprobe\b|\binvestigat|\bantitrust\b|\bfine[ds]?\b|\bsettle(ment|s)?\b|\bSEC\b|\bDOJ\b|\bFTC\b|\brecall\b|\bbreach"),
-    ("수급", r"\bstake\b|\binsider\b|\b13F\b|\bholdings?\b|\bshort interest\b|\bsells? shares\b|\bbuys? shares\b"),
+    ("수급", FLOW_EVENT.pattern),
+    ("경영", OWNERSHIP_DISCLOSURE.pattern),
     ("계약", r"\bcontract\b|\bdeal\b|\bagreement\b|\bpartnership\b|\balliance\b|\bpartners? with\b|\bsupply\b|\border\b|\blease|\bleasing\b"),
     ("제품", r"."),          # any other company news: products, technology, operations
 ]
@@ -232,7 +234,7 @@ def classify(raw_title):
     tickers = tickers_in(title)
     category = None
     if tickers:
-        category = next(name for name, pattern in STOCK_RULES if pattern.search(title))
+        category = next(name for name, pattern in STOCK_RULES if pattern.search(title) and (name != "수급" or financial_flow(title)))
     else:
         for name, pattern in MARKET_RULES:
             if pattern.search(title):
