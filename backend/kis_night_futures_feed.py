@@ -116,7 +116,8 @@ def load_last_quote(path: Path = LAST_QUOTE_PATH) -> dict | None:
     """The last real price, so the widget never shows a dash after a restart."""
     quote = _read_json(path)
     price = _number(quote.get("price"))
-    return quote if price and price > 0 else None
+    # A cached regular-session fallback from the old relay is not a night price.
+    return quote if price and price > 0 and quote.get("source") in {"kis:rest-night", "kis:websocket"} else None
 
 
 def save_last_quote(quote: dict, path: Path = LAST_QUOTE_PATH) -> None:
@@ -144,24 +145,22 @@ def get_access_token(app_key: str, app_secret: str, path: Path = TOKEN_PATH, now
 
 def fetch_last_price(app_key: str, app_secret: str, symbol: str, opener=urllib.request.urlopen,
                      token: str | None = None) -> dict | None:
-    """Last traded price over REST: the night session (CM) first, the day session (F) otherwise."""
+    """Last verified night-session price only (CM), never a regular-session fallback."""
     token = token or get_access_token(app_key, app_secret)
-    for market, source in (("CM", "kis:rest-night"), ("F", "kis:rest-day")):
-        query = urllib.parse.urlencode({"FID_COND_MRKT_DIV_CODE": market, "FID_INPUT_ISCD": symbol})
-        request = urllib.request.Request(
-            REST_BASE + "/uapi/domestic-futureoption/v1/quotations/inquire-price?" + query,
-            headers={"authorization": "Bearer " + token, "appkey": app_key, "appsecret": app_secret,
-                     "tr_id": "FHMIF10000000", "custtype": "P", "content-type": "application/json"})
-        with opener(request, timeout=15) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-        output = (payload or {}).get("output1") or {}
-        price = _number(output.get("futs_prpr"))
-        if price and price > 0:
-            change = _number(output.get("futs_prdy_ctrt"))
-            return {"symbol": symbol, "price": price,
-                    "change_pct": change if change is not None and -100 < change < 10000 else None,
-                    "source": source}
-        time.sleep(0.6)       # KIS allows only a few REST calls a second
+    query = urllib.parse.urlencode({"FID_COND_MRKT_DIV_CODE": "CM", "FID_INPUT_ISCD": symbol})
+    request = urllib.request.Request(
+        REST_BASE + "/uapi/domestic-futureoption/v1/quotations/inquire-price?" + query,
+        headers={"authorization": "Bearer " + token, "appkey": app_key, "appsecret": app_secret,
+                 "tr_id": "FHMIF10000000", "custtype": "P", "content-type": "application/json"})
+    with opener(request, timeout=15) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    output = (payload or {}).get("output1") or {}
+    price = _number(output.get("futs_prpr"))
+    if price and price > 0:
+        change = _number(output.get("futs_prdy_ctrt"))
+        return {"symbol": symbol, "price": price,
+                "change_pct": change if change is not None and -100 < change < 10000 else None,
+                "source": "kis:rest-night"}
     return None
 
 

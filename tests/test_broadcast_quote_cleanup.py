@@ -103,6 +103,8 @@ class BroadcastQuoteCleanupTest(TestCase):
             quote = api._night_futures_snapshot()
             self.assertEqual((quote["price"], quote["change_pct"], quote["stale"]), (700.25, -0.15, False))
             self.assertNotIn("app_secret", quote)
+            api._publish_night_futures({"source": "kis:rest-day", "price": 999.0, "change_pct": 10})
+            self.assertEqual(api._night_futures_snapshot()["price"], 700.25)
             api._publish_night_futures({"connected": False, "status": "disconnected"})
             quote = api._night_futures_snapshot()
             self.assertEqual((quote["price"], quote["change_pct"], quote["stale"]), (700.25, -0.15, True))

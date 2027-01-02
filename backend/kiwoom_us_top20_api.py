@@ -1367,7 +1367,9 @@ _NIGHT_FUTURES_STATE = {
 
 def _publish_night_futures(update):
     """Keep only the latest public KIS quote and connection state in memory."""
-    if not isinstance(update, dict):
+    # The grouped card is explicitly a night quote. Reject the old regular-
+    # session REST fallback even if an older feed component is still installed.
+    if not isinstance(update, dict) or update.get("source") == "kis:rest-day":
         return
     allowed = {
         "connected", "status", "symbol", "price", "change_pct",
