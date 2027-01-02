@@ -305,17 +305,21 @@
     let lastIndustryQuoteSignature='';
     const registeredSectorKeys=['information_technology','communication_services','consumer_discretionary','finance','healthcare','industrials','consumer_staples','energy','materials','utilities','real_estate'];
     const registeredSectorNames=['정보기술','커뮤니케이션','경기소비재','금융','헬스케어','산업재','필수소비재','에너지','기초소재','유틸리티','부동산'];
+    const excludedMapSymbols = new Set(["RTX","CAT","LIN","WELL","NEE","COP","SCCO","PLD","NEM","SO","EQIX","DUK"]);
+    const registeredMapCounts = [3,3,3,3,3,1,3,2,0,0,0];
     const registeredRows=data=>{
       if(data?.broad_sector_version!=='registered-11-sector-v2'||!Array.isArray(data.broad_sectors)||data.broad_sectors.length!==11)return null;
       const seen=new Set(),rows=[];
       for(let i=0;i<11;i++){
         const row=data.broad_sectors[i];
-        if(row?.key!==registeredSectorKeys[i]||row.name!==registeredSectorNames[i]||!Array.isArray(row.stocks)||row.stocks.length!==3)return null;
-        for(const stock of row.stocks){
+        if(row?.key!==registeredSectorKeys[i]||row.name!==registeredSectorNames[i]||!Array.isArray(row.stocks))return null;
+        const stocks=row.stocks.filter(stock=>!excludedMapSymbols.has(canonicalMarkTicker(stock?.symbol)));
+        if(stocks.length!==registeredMapCounts[i])return null;
+        for(const stock of stocks){
           if(typeof stock?.symbol!=='string'||!stock.name||seen.has(stock.symbol)||!Number.isFinite(stock.market_cap_usd)||stock.market_cap_usd<=0 )return null;
           seen.add(stock.symbol);
         }
-        rows.push({sector:{key:row.key,name:row.name,hideChange:false},stocks:row.stocks});
+        if(stocks.length)rows.push({sector:{key:row.key,name:row.name,hideChange:false},stocks});
       }
       return rows;
     };
@@ -855,7 +859,7 @@
       ];
       const approvedBitcoin = [
         ['MSTR', '스트래티지'], ['COIN', '코인베이스 글로벌'],
-        ['HOOD', '로빈후드'], ['IREN', '아이렌']
+        ['IREN', '아이렌']
       ];
       // Approved 2026-12-08 TOP100 snapshot; all quotes use the verified shared feed.
       const approvedSectors = {
@@ -879,7 +883,7 @@
         ],
         industrials: [
           ['BE', '블룸 에너지'], ['UBER', '우버 테크놀로지스'],
-          ['CAT', '캐터필러'], ['VRT', '버티브 홀딩스']
+          ['VRT', '버티브 홀딩스']
         ],
         consumer_discretionary: [
           ['TSLA', '테슬라'], ['AMZN', '아마존닷컴'],
@@ -1093,15 +1097,16 @@
       // On the US broadcast board only, omit the four owner-marked unreadable
       // central tiles. Keep the shared quote roster and side ranking intact.
       const hiddenBoardStocks = new Set(['CRWD', 'APP', 'LNG', 'IREN']);
-      const displayRows = broadcastBoard && !canonicalRows ? orderedRows.map(row => ({
-        ...row, stocks: row.stocks.filter(stock => !hiddenBoardStocks.has(industrySymbol(stock.symbol)))
-      })) : orderedRows;
+      const displayRows = orderedRows.map(row => ({...row, stocks:row.stocks.filter(stock => {
+        const symbol=industrySymbol(stock.symbol);
+        return !excludedMapSymbols.has(symbol) && !(row.sector.key==='bitcoin_related' && symbol==='HOOD') && !(broadcastBoard && !canonicalRows && hiddenBoardStocks.has(symbol));
+      })})).filter(row=>row.stocks.length);
       if (broadcastBoard && verifiedHeatmap(data)) {
         window.GaemiGTPNewsData?.setUsMajorCompanyRoster?.(displayRows.flatMap(row=>row.stocks.map(stock=>({
           symbol:stock.symbol,name:stock.name,sector:row.sector.name,market_cap_usd:stock.market_cap_usd
         }))),industryMapVerifiedAt);
       }
-      industryTreemapHasData = displayRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= (canonicalRows?33:TREEMAP_MIN_CAPS);
+      industryTreemapHasData = displayRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= (canonicalRows?21:TREEMAP_MIN_CAPS);
       const size = industryTreemapSize(list);
       if (requestedIndustryHeight && broadcastTreemapPane(list) && window.innerWidth >= 1024) {
         list.style.setProperty('--industry-domestic-height', size.height + 'px');
@@ -1869,7 +1874,7 @@
         // Quotes may arrive repeatedly with the same visible return: retain all
         // verified values, but don't recreate the 52 tiles on identical frames.
         const symbols=new Set((industryMapData.broad_sectors||industryMapData.items).flatMap(row=>[...(row.stocks||[]),...(row.featured_stocks||[])])
-          .map(stock=>industrySymbol(stock.symbol)));
+          .map(stock=>industrySymbol(stock.symbol)).filter(symbol=>!excludedMapSymbols.has(symbol)));
         const board=industryMapElement?.parentElement?.classList?.contains('industry-sector-us-board');
         for(const quote of [...industryLiveQuotes,...industryLastVerifiedQuotes.values()]){
           const symbol=industrySymbol(quote.symbol);if(symbol&&(!board||!industryEtfSymbols.has(symbol)))symbols.add(symbol);

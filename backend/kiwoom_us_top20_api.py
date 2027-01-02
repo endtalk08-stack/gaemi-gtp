@@ -527,12 +527,12 @@ _FEATURED_INDUSTRY_STOCKS = {
     "software": {"ANT": "ND", "AAPL": "ND", "MSFT": "ND", "PANW": "ND",
                  "CRWD": "ND", "ORCL": "NY", "CSCO": "ND", "PLTR": "ND"},
     "healthcare": {"LLY": "NY", "GILD": "ND", "MRNA": "ND", "UNH": "NY"},
-    "bitcoin_related": {"MSTR": "ND", "COIN": "ND", "HOOD": "ND", "IREN": "ND"},
+    "bitcoin_related": {"MSTR": "ND", "COIN": "ND", "IREN": "ND"},
     "energy": {"GEV": "NY", "LNG": "NY", "XOM": "NY", "CVX": "NY"},
     "communication": {"SPCX": "ND", "META": "ND", "GOOGL": "ND", "APP": "ND"},
     "finance": {"JPM": "NY", "V": "NY", "BRKB": "NY", "MA": "NY"},
     "consumer_staples": {"WMT": "ND", "COST": "ND", "KO": "NY", "PEP": "ND"},
-    "industrials": {"BE": "NY", "UBER": "NY", "CAT": "NY", "VRT": "NY"},
+    "industrials": {"BE": "NY", "UBER": "NY", "VRT": "NY"},
     "consumer_discretionary": {"TSLA": "ND", "AMZN": "ND", "HD": "NY", "BKNG": "ND"},
 }
 _FEATURED_IDENTITY_LOCK = threading.Lock()
@@ -1012,7 +1012,7 @@ _REGISTERED_MAP_LEGACY_RETRY = 0.0
 
 def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
     global _REGISTERED_MAP_LEGACY_RETRY
-    from backend.providers.sector_map_registry import load_registry, us_roster
+    from backend.providers.sector_map_registry import load_registry, us_roster, US_MAP_EXCLUDED_SYMBOLS
     registered = load_registry() if view == "heatmap" else None
     roster = us_roster(registered) if registered else None
     # Registered symbols/exchanges/caps have already been verified in the
@@ -1112,7 +1112,7 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
                     }
             except Exception:
                 bitcoin_stocks = cached["data"] if cached else []
-        return bitcoin_stocks
+        return [stock for stock in bitcoin_stocks if str(stock.get("symbol") or "").upper().split(".")[0] != "HOOD"]
 
     # Kiwoom's existing 0.22s global call interval still bounds call starts.
     if view == "heatmap" and not registry_only:
@@ -1156,6 +1156,8 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
                 rows=[]
                 for saved in group["US"]:
                     symbol=saved["ticker"]
+                    if symbol not in roster[group["key"]]:
+                        continue
                     row=known.get(symbol) or {"symbol":symbol,"name":saved["name"],"exchange":saved["exchange"]}
                     cap=caps.get(symbol) or row.get("market_cap_usd")
                     if not _valid_cap(cap):
@@ -1172,6 +1174,12 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
                 {"key":group["key"],"name":group["label"],"etf":group["us_etf"],
                  "stocks":featured.get(group["key"],[])}
                 for group in registered["groups"]]
+    if view == "heatmap":
+        for row in result["items"]:
+            excluded = US_MAP_EXCLUDED_SYMBOLS | ({"HOOD"} if row.get("key") == "bitcoin_related" else set())
+            for field in ("stocks", "featured_stocks"):
+                if field in row:
+                    row[field] = [stock for stock in row[field] if str(stock.get("symbol") or "").upper().split(".")[0] not in excluded]
     # Reuse today's already-verified tick rates; never replace them with a
     # vendor percentage calculated from a different regular-close session.
     from backend.us_quote_change import _session_open, _target

@@ -18,6 +18,8 @@ GROUPS = (
     ("utilities","유틸리티","XLU"),("real_estate","부동산","XLRE"),
 )
 KR_TWO = {"에너지","유틸리티","부동산"}
+# Explicit exclusions from the news map only, not the stock classification master.
+US_MAP_EXCLUDED_SYMBOLS = frozenset(["RTX","CAT","LIN","WELL","NEE","COP","SCCO","PLD","NEM","SO","EQIX","DUK"])
 
 def load_registry(path=MAP_PATH):
     """Accept exactly eleven named sectors and unique registered representatives."""
@@ -66,4 +68,4 @@ def korean_selection(registry=None):
 
 def us_roster(registry=None):
     registry=registry if registry is not None else load_registry()
-    return {row["key"]:{s["ticker"]:s["exchange"] for s in row["US"]} for row in registry["groups"]} if registry else None
+    return {row["key"]:{s["ticker"]:s["exchange"] for s in row["US"] if s["ticker"] not in US_MAP_EXCLUDED_SYMBOLS} for row in registry["groups"]} if registry else None
