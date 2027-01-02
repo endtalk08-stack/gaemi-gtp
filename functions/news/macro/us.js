@@ -431,12 +431,23 @@ export function withRelatedIndustryMarket(row) {
   const copper = row.category==='원자재' && row.article_format==='ai_body'
     && /(?:정제동|구리)\s*(?:수입|수출|가격|선물|관세|공급|수요|재고)/u.test(text(row.title,500))
     && /정제동|구리/u.test(text(row.body||row.summary,6000));
+  // US policy-rate news belongs alongside Treasury news as a related issue, not
+  // as a claim that a Treasury yield moved. Do not map foreign-rate reports
+  // or stories that only mention the Fed in passing.
+  const rateHeadline=text(row.title,500), rateBody=text(row.body||row.summary,6000);
+  const usRateExplicit=/(?:미국|미)\s*(?:기준|정책)\s*금리/u;
+  const fedRateHeadline=/^(?:(?:미국|미)\s*)?(?:연준|연방준비제도|FOMC|Fed|Federal Reserve|파월(?:\s*연준)?(?:\s*의장)?)[^.!?]{0,26}금리\s*(?:동결|인상|인하|유지|전망|정책|결정|조정|경로)/iu;
+  const foreignRate=/(?:한국|일본|중국|영국|유럽|캐나다|호주|인도|스위스|브라질|러시아|대만|뉴질랜드|ECB|BOJ|BOE|한은|일본은행|인민은행)\s*(?:의\s*)?(?:기준|정책)?\s*금리/iu;
+  const usRateNews=row.main_category==='시장' && row.category==='금리' && row.article_format==='ai_body'
+    && (usRateExplicit.test(rateHeadline) || (fedRateHeadline.test(rateHeadline) && !foreignRate.test(rateHeadline)))
+    && (usRateExplicit.test(rateBody) || /(?:연준|연방준비제도|FOMC|Fed|Federal Reserve|파월)[^.!?]{0,80}금리/iu.test(rateBody));
   if (!sector && row.main_category!=='시장' && row.category!=='정책' && !copper) return row;
   const labels=[...list(row.related_themes,20,80),...list(row.related_sectors,20,80),...list(row.article_related_labels,40,80)];
   if (sector && row.sector_name) labels.push(row.sector_name);
   const related=labels.filter(v=>Object.hasOwn(RELATED_INDUSTRY_MARKETS,v)).map(v=>RELATED_INDUSTRY_MARKETS[v]);
   if (copper) related.push('구리');
-  return related.length ? {...row,market_relation:copper?'commodity':'industry',markets:[...new Set([...list(row.markets,10,30),...related])]} : row;
+  if (usRateNews) related.push('미 국채');
+  return related.length ? {...row,market_relation:copper?'commodity':usRateNews?'rate':'industry',markets:[...new Set([...list(row.markets,10,30),...related])]} : row;
 }
 
 export async function macroFeed({ env }, original = false, withKrPopular = false) {
