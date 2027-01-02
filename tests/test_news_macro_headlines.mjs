@@ -721,11 +721,12 @@ test('weak sector feed preserves exact sector and downward subcategory across ma
 
 test('Alpaca shared middle classifications retain independent stock main category', async () => {
   const base={source:'개미지티피',summary:'실제 기사 본문이다.',keyword:'핵심 사실',issues:['핵심 사실'],published_at:new Date(now-30000).toISOString(),article_format:'ai_body'};
-  const rows=[{...base,id:'1'.repeat(16),title:'미 정부, 정제동 수입 관세 부과',category:'원자재',main_category:'종목',tickers:[]},{...base,id:'2'.repeat(16),title:'ARK 팔란티어 지분 매도',category:'수급',tickers:['PLTR']}];
+  const rows=[{...base,id:'1'.repeat(16),title:'미 정부, 정제동 수입 관세 부과',body:'미국 정부는 정제동 수입 관세를 부과했다.',category:'원자재',main_category:'종목',tickers:[]},{...base,id:'2'.repeat(16),title:'ARK 팔란티어 지분 매도',category:'수급',tickers:['PLTR']}];
   const env={DATA_R2:{get:async key=>key.endsWith('/MACROFEED.json')?{json:async()=>({ok:true,items:[]})}:key.endsWith('/ALPACAOWN.json')?{json:async()=>({ok:true,publication_enabled:true,items:rows})}:null}};
   const data=await (await getMacroNews({env})).json();
   const policy=data.items.find(row=>row.id==='macro:'+rows[0].id);
   assert.equal(policy.category,'원자재');assert.equal(policy.main_category,'종목');assert.deepEqual(policy.tickers,[]);
+  assert.deepEqual(policy.markets,['구리']);assert.equal(policy.market_relation,'commodity');
   const trade=data.items.find(row=>row.id==='macro:'+rows[1].id);
   assert.equal(trade.category,'수급');assert.deepEqual(trade.tickers,['PLTR']);
 });
@@ -737,4 +738,14 @@ test('BeInCrypto whole-provider news preserves classified market and original li
  const record={id:'9'.repeat(16),source:'개미지티피',provider:'BeInCrypto',publication_enabled:true,main_category:'시장',category:'국제',article_format:'ai_body',title:'국제 시장 기사',body:'검증된 원문을 기반으로 작성한 내용.',summary:'검증된 원문을 기반으로 작성한 내용.',source_published_at:at,published_at,ai_analyzed_at:published_at,url:'https://kr.tradingview.com/news/beincrypto:abc:0/',tickers:[],markets:['비트코인'],keyword:'',issues:[]};
  const env={DATA_R2:{get:async key=>key.endsWith('/BICOWN.json')?{json:async()=>({ok:true,provider:'BeInCrypto',publication_enabled:true,items:[record,{...record,id:'8'.repeat(16),source_published_at:new Date(Date.now()-25*3600000).toISOString()}]})}:key.endsWith('/MACROFEED.json')?{json:async()=>({ok:true,items:[]})}:null}};
  const body=await (await getMacroNews({env})).json();const a=body.items.filter(x=>x.provider==='BeInCrypto');assert.equal(a.length,1);assert.equal(a[0].main_category,'시장');assert.equal(a[0].url,record.url);assert.deepEqual(a[0].markets,['비트코인']);assert.deepEqual(a[0].issues,[]);
+});
+
+test('copper market widget links require commodity subject in the title and body, not stock taxonomy',()=>{
+ const base={source:'개미지티피',main_category:'종목',category:'원자재',article_format:'ai_body',markets:[],title:'미 정부, 정제동 수입 관세 15% 부과',body:'정제동 수입 비용이 상승할 것으로 예상된다.'};
+ assert.deepEqual(withRelatedIndustryMarket(base).markets,['구리']);
+ assert.equal(withRelatedIndustryMarket(base).main_category,'종목');
+ assert.deepEqual(withRelatedIndustryMarket({...base,title:'구리 광산 기업 실적 발표'}).markets,[]);
+ assert.deepEqual(withRelatedIndustryMarket({...base,body:'관련 원문 본문 없음'}).markets,[]);
+ assert.deepEqual(withRelatedIndustryMarket({...base,category:'실적'}).markets,[]);
+ assert.deepEqual(withRelatedIndustryMarket({...base,market:'kr'}).markets,[]);
 });
