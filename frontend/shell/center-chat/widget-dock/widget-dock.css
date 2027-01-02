@@ -1408,3 +1408,73 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-group[data-market="us"] .gswr-rate[data-direction="up"]{color:var(--gtp-market-up,#26a69a)}
 .gswr-group[data-market="us"][data-direction="down"] :is(.gswr-strong,.gswr-rank),
 .gswr-group[data-market="us"] .gswr-rate[data-direction="down"]{color:var(--gtp-market-down,#ef5350)}
+
+/* Broadcast ranking cards share the compact popularity scale. Fit the
+   existing rotating sector group by content, rather than reserving 440px. */
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector:not([data-gswr-folded="true"]){
+  height:auto;min-height:0;align-self:start;
+  --gswr-compact-font:var(--gtp-quote-size,16px);
+  --gswr-compact-line:20px;
+}
+@media(min-width:768px){
+  :root[data-broadcast-market-layout] .central-widget-card--rising-sector:not([data-gswr-folded="true"]){
+    --gswr-compact-font:21px;--gswr-compact-line:24px;
+  }
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-content{
+  flex:0 0 auto;padding:8px 12px 8px;overflow:visible;text-align:left;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-group{
+  display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px;
+  align-items:center;justify-items:stretch;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-strong{
+  grid-row:1;grid-column:1;text-align:left;margin:0;
+  font-size:var(--gswr-compact-font);line-height:var(--gswr-compact-line);
+  font-weight:var(--gtp-quote-weight,700);letter-spacing:-.3px;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-rank-line{
+  grid-row:1;grid-column:2;justify-content:flex-start;gap:0;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-rank{
+  font-size:var(--gswr-compact-font);line-height:var(--gswr-compact-line);
+  font-weight:var(--gtp-quote-weight,700);letter-spacing:-.3px;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-rank small{
+  font-size:inherit;margin-left:0;letter-spacing:inherit;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-label{display:none}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-sector-line{
+  grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) max-content;
+  align-items:baseline;gap:8px;width:100%;max-width:100%;margin-top:0;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector :is(.gswr-name,.gswr-stock-name,.gswr-rate),
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-stock:first-child :is(.gswr-stock-name,.gswr-rate){
+  font-size:var(--gswr-compact-font);line-height:var(--gswr-compact-line);
+  font-weight:var(--gtp-quote-weight,700);letter-spacing:-.3px;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector :is(.gswr-name,.gswr-stock-name){
+  text-align:left;min-width:0;white-space:normal;overflow-wrap:anywhere;text-wrap:wrap;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-rate{
+  justify-self:end;text-align:right;font-variant-numeric:tabular-nums;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-sector-news{
+  grid-column:1/-1;font-size:var(--gswr-compact-font);line-height:var(--gswr-compact-line);
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-sector-news-line{
+  min-height:var(--gswr-compact-line);
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-stocks,
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-shared-roll .gswr-sector-news:not([hidden]) + .gswr-stocks{
+  grid-column:1/-1;margin-top:0;gap:8px;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-stock{
+  display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:baseline;gap:8px;
+}
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-stock-name-group{
+  justify-content:flex-start;gap:6px;
+}
+/* The three members already sit underneath their actual sector heading;
+   do not repeat the same sector on three extra lines in the compact board. */
+:root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-stock-taxonomy{display:none}
