@@ -1587,10 +1587,12 @@
     const text = directText || (article ? broadcastText(article) : '');
     if (!text) { report('failed'); return null; }
     const spoken = broadcastSpeechText(text);
+    // Administrator/Shorts only: full words or no pop. Registered mentions are
+    // used solely to preserve exact issuer names inside the complete word stream.
     const fullSpeech = options.fullSpeechEffects === true;
-    const stockEffects = options.stockEffects === true || fullSpeech ? window.GaemiGTPEditorialStockMentions : null;
-    const registered = speechMentionMatches(stockEffects,spoken,directText ? null : article);
-    const mentions = fullSpeech ? (stockEffects?.fullSpeechMentions?.(spoken,registered,editorialMentionEntries(directText ? null : article))||[]) : registered;
+    const mentionApi = fullSpeech ? window.GaemiGTPEditorialStockMentions : null;
+    const registered = fullSpeech ? speechMentionMatches(mentionApi,spoken,directText ? null : article) : [];
+    const mentions = fullSpeech ? (mentionApi?.fullSpeechMentions?.(spoken,registered,editorialMentionEntries(directText ? null : article))||[]) : [];
     let mentionCues = null;
     const request = new AbortController();
     let audio = null, url = null, mouthTimer = null, envelope = null, ended = false;
@@ -1637,11 +1639,11 @@
             : envelope ? (envelope[Math.floor(audio.currentTime/BROADCAST_TALKER_STEP_S)] || 'closed')
             : ['half','open','half','closed'][Math.floor((Date.now()-started)/120)%4];
           const duration=Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:envelope?.length*BROADCAST_TALKER_STEP_S;
-          if (stockEffects&&mentions.length&&!mentionCues&&Number.isFinite(duration)&&duration>0) {
-            mentionCues=stockEffects.cues(spoken,mentions,duration,envelope,BROADCAST_TALKER_STEP_S,fullSpeech);
+          if (mentionApi&&mentions.length&&!mentionCues&&Number.isFinite(duration)&&duration>0) {
+            mentionCues=mentionApi.cues(spoken,mentions,duration,envelope,BROADCAST_TALKER_STEP_S,fullSpeech);
           }
           // Both preview and recorder use the playing WAV's time, not Date.now().
-          const mention=!audio.paused&&stockEffects?stockEffects.active(mentionCues,audio.currentTime):null;
+          const mention=!audio.paused&&mentionApi?mentionApi.active(mentionCues,audio.currentTime):null;
           report('mouth',mouth,mention);
         },BROADCAST_TALKER_TICK_MS);
       } catch (_) { if(!ended)finish('failed'); }
