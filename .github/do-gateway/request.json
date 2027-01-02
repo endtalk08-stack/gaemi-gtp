@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/data/sector_map_representatives_v2.json","target":"backend/data/sector_map_representatives_v2.json"}
+{"operation":"deploy","path":"backend/providers/sector_map_registry.py","target":"backend/providers/sector_map_registry.py"}
