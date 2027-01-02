@@ -1,4 +1,5 @@
 import { forwardNewsQuotes } from '../_lib/news-quotes.js';
+import { stockSectorLabels, etfSectorLabel } from '../_lib/canonical-sector-labels.js';
 import { readStockClassifications } from '../_lib/news-stock-classification.js';
 import { STOCK_TAXONOMY } from '../_lib/stock-taxonomy.js';
 import { readKrCompanyRegistry } from '../_lib/kr-company-registry.js';
@@ -47,7 +48,10 @@ async function industryRank(context,market){
     if(!object)return unavailable();
     const data=await object.json(),count=market==='us'?36:33;
     if(data?.ok!==true||data.market!==market||data.source!==NEW_SOURCE||data.sector_count!==count||data.valid_count!==count||!Number.isFinite(Date.parse(data.fetched_at))||!Number.isFinite(data.valid_until_ms)||!Array.isArray(data.items)||!Array.isArray(data.weak_items))return unavailable();
-    return Response.json({...data,stale:data.stale===true||Date.now()>=data.valid_until_ms},{headers:{'Cache-Control':'no-store'}});
+    // The verified rank snapshot already supplies each holding's registered industry.
+    // No extra R2 read is needed; exact holdings and label vocabulary are bundled.
+    const project=rows=>rows.map(row=>({...row,sector_labels:[etfSectorLabel(row.name)].filter(Boolean),stocks:Array.isArray(row.stocks)?row.stocks.map(stock=>({...stock,...stockSectorLabels(symbolOf(stock),stock.own_themes?.[0]?{industry:stock.own_themes[0]}:null)})):row.stocks}));
+    return Response.json({...data,items:project(data.items),weak_items:project(data.weak_items),stale:data.stale===true||Date.now()>=data.valid_until_ms},{headers:{'Cache-Control':'no-store'}});
   }catch{return unavailable();}
 }
 export async function onRequestGet(context) {

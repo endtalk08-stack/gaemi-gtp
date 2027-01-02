@@ -1,6 +1,7 @@
 import { authorizeEditor } from '../../_lib/editorial-auth.js';
 import { krPopularCompanyMetadata } from '../../_lib/kr-popular-company-profiles.js';
 import { readKrCompanyRegistry } from '../../_lib/kr-company-registry.js';
+import { stockSectorLabels } from '../../_lib/canonical-sector-labels.js';
 import { readStockClassifications } from '../../_lib/news-stock-classification.js';
 
 const key = 'private/broadcast-popular/kr.json';
@@ -58,7 +59,9 @@ export async function serveKoreanPopularity({ request, env }, authorize = author
     const name = item.name.trim();
     const saved = krPopularCompanyMetadata(name);
     const profile = saved.related_sectors?.length ? saved : registry.get(name);
-    const registration=fixed?.lookup(saved.tickers?.[0]||profile?.tickers?.[0]);
+    const symbol=saved.tickers?.[0]||profile?.tickers?.[0];
+    const registration=fixed?.lookup(symbol);
+    Object.assign(item,fixed?.sectorLabels(symbol)||stockSectorLabels(symbol));
     const sector = fixed?registration?.sector:profile?.related_sectors?.[0];
     if (sector) item.sector = sector;
     const themes = fixed?(registration?[registration.industry]:[]):profile?.related_themes;

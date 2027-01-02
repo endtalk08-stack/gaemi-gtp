@@ -1,3 +1,4 @@
+import { articleSectorLabels, stockSectorLabels } from './canonical-sector-labels.js';
 /* Display-only projection of the versioned 11-sector/industry registry.
    Article topics are never overwritten; only already-registered tickers are resolved. */
 export const STOCK_CLASSIFICATIONS_KEY='private/industry/stock-classifications-v2.json';
@@ -38,11 +39,15 @@ export function indexStockClassifications(data){
       const parent=parents.size===1?Array.from(parents)[0]:matched.length===1?matched[0]:null;
       if(parent){industry.add(label);sector.add(parent);}
     }
-    return {sectors:[...sector],industries:[...industry]};
+    return {sectors:[...sector],industries:[...industry],...articleSectorLabels(values.filter(label=>!sectors.has(label)||industry.has(label)),[...industry])};
   },lookup(value){
     const symbol=symbolOf(value);
     const market=/^[0-9][A-Z0-9]{5}$/.test(symbol)?'KR':'US';
-    return indices[market].get(symbol)||null;
+    const item=indices[market].get(symbol)||null;
+    return item?{...item,...stockSectorLabels(symbol,item)}:null;
+  },sectorLabels(value){
+    const symbol=symbolOf(value),market=/^[0-9][A-Z0-9]{5}$/.test(symbol)?'KR':'US';
+    return stockSectorLabels(value,indices[market].get(symbol)||null);
   }};
 }
 export async function readStockClassifications(env){
@@ -65,7 +70,12 @@ export async function attachStockClassifications(env,rows){
   const registry=await readStockClassifications(env);
   if(!registry)return rows;
   return rows.map(row=>{
-    const stocks=[...new Map((Array.isArray(row.tickers)?row.tickers:[]).map(t=>registry.lookup(t)).filter(Boolean).map(s=>[s.symbol,s])).values()];
+    const stocks=[...new Map((Array.isArray(row.tickers)?row.tickers:[]).map(t=>{
+      const registration=registry.lookup(t);
+      if(registration)return registration;
+      const projection=registry.sectorLabels(t);
+      return projection.sector_labels.length?{symbol:symbolOf(t),...projection}:null;
+    }).filter(Boolean).map(s=>[s.symbol,s])).values()];
     // Separate explicit article-analysis labels from a company profile's attached taxonomy.
     const staticOnly=['us_popular_close','kr_popular_published_summary','kr_popular_surge','us_popular_surge','kr_ipo'].includes(row.article_format);
     const labels=(Array.isArray(row.article_related_labels)?[row.article_related_labels]:staticOnly?[]:[row.related_sectors,row.related_themes,row.industries,[row.sector_name,row.theme_name,row.theme_label]]).flatMap(x=>Array.isArray(x)?x:[]).filter(x=>typeof x==='string').map(x=>x.trim());

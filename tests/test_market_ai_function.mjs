@@ -138,5 +138,10 @@ test('article-specific market labels are validated without changing narration or
  const context={env:{DATA_R2:{get:async key=>key==='news/ai/us/MARKET.json'?{json:async()=>({ok:true,items:[row]})}:key==='private/industry/stock-classifications-v2.json'?{size:1000,json:async()=>({schema_version:1,taxonomy_version:'registered',groups:[{sector:'정보기술',industry:'반도체',KR:[],US:[]}]})}:null}}};
  const {items}=await (await onRequestGet(context)).json();
  assert.deepEqual(items[0].lines,lines);assert.deepEqual(items[0].keywords,[keyword]);
- assert.deepEqual(items[0].related_classifications,{sectors:['정보기술'],industries:['반도체']});
+ assert.deepEqual(items[0].related_classifications,{sectors:['정보기술'],industries:['반도체'],sector_labels:['반도체'],sector_label_provenance:[{label:'반도체',source:'article_analysis',original_label:'반도체'}]});
+});
+
+// Keep the standalone projection fixture in the existing required portable CI suite.
+test('canonical sector projection matches the registered ETF universe and preserves article separation',async()=>{
+ await import('./canonical-sector-labels.test.mjs');
 });
