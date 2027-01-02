@@ -324,7 +324,6 @@
       return rows;
     };
     const verifiedHeatmap = data => {
-      if(data?.broad_sector_version==='registered-11-sector-v2')return Boolean(registeredRows(data)?.every(row=>row.stocks.every(stock=>Number.isFinite(stock.change_pct))));
       if (data?.ok !== true || !Array.isArray(data.items)) return false;
       const symbols=new Set(data.items.flatMap(row=>[...(row?.stocks||[]),...(row?.featured_stocks||[])])
         .filter(stock=>typeof stock?.symbol==='string' && Number.isFinite(stock.market_cap_usd) && stock.market_cap_usd>0 && Number.isFinite(stock.change_pct))
@@ -670,10 +669,10 @@
     };
     // Phone broadcast only: four vertical bands using the same existing sector
     // memberships and the same market-cap weighted stock tile renderer.
-    const useMobileUsBands = (list) => window.innerWidth <= 767 &&
+    const useMobileUsBands = (list) => (window.innerWidth <= 767 || list.clientWidth<TREEMAP_MIN_WIDTH) &&
       window.GaemiGTPPageMode === 'broadcast' &&
       list.parentElement?.classList?.contains('industry-sector-us-standard') &&
-      Boolean(broadcastTreemapPane(list));
+      Boolean(broadcastTreemapPane(list)||list.closest?.("#leftMarketSidebar")||list.closest?.("#leftSidebarHome")||list.closest?.("#rightSidebar"));
     const mobileUsBandLayout = (width,registered=false,populated=null) => {
       if(registered){
         const blocks=[registeredSectorKeys.slice(0,1),registeredSectorKeys.slice(1,3),registeredSectorKeys.slice(3,6),[...registeredSectorKeys.slice(6),...(populated?.has("theme_bitcoin")?["theme_bitcoin"]:[])]];
@@ -991,8 +990,9 @@
       ];
       const rowsByKey = new Map([...visibleSectors, ...supplementalThemes]
         .map(row => [row.sector.key, row]));
-      const canonicalRows=registeredRows(data);
-      if(canonicalRows)list.dataset.registeredSectorVersion="registered-11-sector-v2";else delete list.dataset.registeredSectorVersion;
+      // Keep the pre-existing visible sector and theme group presentation; the 11-sector catalog is classification data only.
+      const canonicalRows=null;
+      delete list.dataset.registeredSectorVersion;
       const bitcoinRow=byIndustry.has("bitcoin_related")?rowsByKey.get("theme_bitcoin"):null;
       const bitcoinHasCaps=Boolean(bitcoinRow?.stocks?.length&&bitcoinRow.stocks.every(stock=>Number.isFinite(stock.market_cap_usd)&&stock.market_cap_usd>0));
       if(canonicalRows&&bitcoinHasCaps)list.dataset.registeredBitcoinCaps="true";else delete list.dataset.registeredBitcoinCaps;
@@ -1439,7 +1439,7 @@
         if (data?.ok !== true || !Array.isArray(data.items)) {
           throw new Error('invalid_us_industry_marketcap');
         }
-        if (verifiedHeatmap(industryMapData) && !verifiedHeatmap(data) && !(registeredRows(data)&&!registeredRows(industryMapData))) {
+        if (verifiedHeatmap(industryMapData) && !verifiedHeatmap(data)) {
           industryMapFetchedAt=Date.now();
           return industryMapData;
         }
