@@ -520,21 +520,14 @@ def _last_session_close(symbol, exchange=None, now=None, wait=8.0):
     return quote
 
 # Fixed, user-selected heatmap slots, never an automatic TOP100 subscription.
+# Map-specific subscriptions come from the verified cap-30 presentation only.
+from backend.providers.sector_map_registry import us_cap30_presentation
+_US_PRESENTATION = us_cap30_presentation()
 _FEATURED_INDUSTRY_STOCKS = {
-    "semiconductors": {"NVDA": "ND", "MU": "ND", "SNDK": "ND", "AMD": "ND",
-                       "AVGO": "ND", "INTC": "ND", "TSM": "NY", "MRVL": "ND",
-                       "ASML": "ND", "LRCX": "ND", "AMAT": "ND", "SKHY": "ND"},
-    "software": {"ANT": "ND", "AAPL": "ND", "MSFT": "ND", "PANW": "ND",
-                 "CRWD": "ND", "ORCL": "NY", "CSCO": "ND", "PLTR": "ND"},
-    "healthcare": {"LLY": "NY", "GILD": "ND", "MRNA": "ND", "UNH": "NY"},
-    "bitcoin_related": {"MSTR": "ND", "COIN": "ND", "IREN": "ND"},
-    "energy": {"GEV": "NY", "LNG": "NY", "XOM": "NY", "CVX": "NY"},
-    "communication": {"SPCX": "ND", "META": "ND", "GOOGL": "ND", "APP": "ND"},
-    "finance": {"JPM": "NY", "V": "NY", "BRKB": "NY", "MA": "NY"},
-    "consumer_staples": {"WMT": "ND", "COST": "ND", "KO": "NY", "PEP": "ND"},
-    "industrials": {"BE": "NY", "UBER": "NY", "VRT": "NY"},
-    "consumer_discretionary": {"TSLA": "ND", "AMZN": "ND", "HD": "NY", "BKNG": "ND"},
-}
+    g["key"]: {s["ticker"]:s["exchange"] for s in g["stocks"]}
+    for g in (_US_PRESENTATION["groups"]+[_US_PRESENTATION["supplemental_bitcoin"]])
+} if _US_PRESENTATION else {}
+
 _FEATURED_IDENTITY_LOCK = threading.Lock()
 _FEATURED_IDENTITIES = {}
 _FEATURED_RETRY_AT = {}
@@ -586,6 +579,9 @@ def _refresh_targeted_live_quotes(*, force=False):
 
     refreshed = 0
     for symbol, exchange in _TARGETED_LIVE_STOCKS.items():
+        if not force and symbol not in _featured_approved():
+            with _QQQ_LOCK:
+                if symbol not in _TOP20_SYMBOLS:continue
         now_ms = int(time.time() * 1000)
         if not force:
             with _QQQ_LOCK:
@@ -1017,7 +1013,10 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
     # Registered symbols/exchanges/caps have already been verified in the
     # persisted master. A retired Kiwoom industry-code lookup must not block
     # the new map or its existing quote subscriptions.
-    if roster and time.monotonic() < _REGISTERED_MAP_LEGACY_RETRY:
+    if view=="heatmap" and _US_PRESENTATION:
+        # No legacy industry ranking requests for the cap-30 map.
+        source={"ok":True,"items":[],"market":"us","source":"registered-cap30-display-v1"}
+    elif roster and time.monotonic() < _REGISTERED_MAP_LEGACY_RETRY:
         source = {"ok":True,"items":[],"market":"us","source":"registered-11-sector-v2"}
     else:
         try:
@@ -1146,21 +1145,23 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
         # The visible broadcast map retains the original owner-approved display groups.
         # The separate registered 11-sector catalog remains available for classification.
         legacy_featured = _get_featured_stock_rows(result["items"], resolve_missing=resolve_featured)
-        from backend.providers.sector_map_registry import us_legacy_cap_reference
-        cap_ref=us_legacy_cap_reference()
-        ref_names={"KO":"코카콜라","LNG":"셰니어 에너지","VRT":"버티브 홀딩스"}
-        for key, wanted in _FEATURED_INDUSTRY_STOCKS.items():
-            rows=legacy_featured.get(key,[])
-            for symbol,exchange in wanted.items():
-                cap=cap_ref.get("caps",{}).get(symbol)
-                if not _valid_cap(cap):continue
-                index=next((i for i,row in enumerate(rows) if row.get("symbol")==symbol),None)
-                row=dict(rows[index]) if index is not None else {"symbol":symbol,"name":ref_names[symbol],"exchange":exchange}
-                if not _valid_cap(row.get("market_cap_usd")):
-                    row.update(market_cap_usd=cap,market_cap_source="registered-selection",market_cap_as_of=cap_ref["as_of"])
-                if index is None:rows.append(row)
-                else:rows[index]=row
-            legacy_featured[key]=rows
+        if _US_PRESENTATION:
+            saved_caps=_featured_caps()
+            for group in _US_PRESENTATION["groups"]+[_US_PRESENTATION["supplemental_bitcoin"]]:
+                known={r["symbol"]:r for r in legacy_featured.get(group["key"],[])}
+                rows=[]
+                for saved in group["stocks"]:
+                    symbol=saved["ticker"]
+                    row=dict(known.get(symbol) or {"symbol":symbol,"exchange":saved["exchange"]})
+                    row["name"]=saved["name"]
+                    cap=saved_caps.get(symbol) or row.get("market_cap_usd")
+                    if not _valid_cap(cap):
+                        cap=saved["market_cap_usd"]
+                        row.update(market_cap_source="registered-selection",market_cap_as_of=saved.get("market_cap_as_of",_US_PRESENTATION["as_of"]))
+                    row["market_cap_usd"]=cap
+                    if "rank" in saved:row["rank"]=saved["rank"]
+                    rows.append(row)
+                legacy_featured[group["key"]]=rows
         featured = _get_featured_stock_rows(result["items"], wanted_groups=roster) if roster else legacy_featured
         for row in result["items"]:
             if row.get("key") in legacy_featured:
@@ -1170,23 +1171,13 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
             for key, stocks in legacy_featured.items():
                 if key not in existing_keys:
                     result["items"].append({"key":key,"name":key,"stocks":[],"featured_stocks":stocks})
+        if _US_PRESENTATION:
+            result["presentation_version"]="us-cap30-presentation-v1"
+            result["presentation_groups"]=[{"key":g["key"],"name":g["label"],"stocks":legacy_featured[g["key"]]} for g in _US_PRESENTATION["groups"]+[_US_PRESENTATION["supplemental_bitcoin"]]]
+            # The existing public items also contain only the selected map companies.
+            result["items"]=[{**row,"featured_stocks":row["stocks"]} for row in result["presentation_groups"]]
         if roster:
             caps = _featured_caps()
-            # Preserve the original Bitcoin related-company widget separately from the eleven-sector master.
-            names={"MSTR":"스트래티지","COIN":"코인베이스 글로벌","IREN":"아이렌"}
-            btc=next((row for row in result["items"] if row.get("key")=="bitcoin_related"),None)
-            if btc is None:
-                btc={"key":"bitcoin_related","name":"비트코인 관련 종목","stocks":[]}
-                result["items"].append(btc)
-            known_btc={r["symbol"]:r for r in btc.get("stocks",[]) + legacy_featured.get("bitcoin_related",[]) if isinstance(r,dict) and r.get("symbol") in names}
-            bitcoin_rows=[]
-            for symbol,exchange in _FEATURED_INDUSTRY_STOCKS["bitcoin_related"].items():
-                row=dict(known_btc.get(symbol) or {"symbol":symbol,"name":names[symbol],"exchange":exchange})
-                cap=caps.get(symbol) or row.get("market_cap_usd")
-                if _valid_cap(cap):row["market_cap_usd"]=cap
-                bitcoin_rows.append(row)
-            btc["featured_stocks"]=bitcoin_rows
-            btc["stocks"]=[row for row in btc.get("stocks",[]) if row.get("symbol") in names]
             for group in registered["groups"]:
                 known = {r["symbol"]:r for r in featured.get(group["key"],[])}
                 rows=[]
@@ -1307,7 +1298,7 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
 def get_us_industry_stock_symbols():
     """Restore the original map's existing dedicated quote roster only."""
     _start_featured_cap_refresh()
-    return {**_TARGETED_LIVE_STOCKS, **_featured_approved()}
+    return _featured_approved()
 
 
 def get_us_etf_symbols():

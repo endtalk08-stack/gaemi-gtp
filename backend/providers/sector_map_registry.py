@@ -106,3 +106,30 @@ def us_legacy_cap_reference(path=LEGACY_US_CAP_PATH):
         return {"caps":caps,"as_of":data["as_of"]}
     except (OSError,ValueError,TypeError,AttributeError,KeyError):
         return {}
+
+US_CAP30_MAP_PATH = Path(__file__).resolve().parents[1] / "data" / "us_cap30_presentation_20270102.json"
+US_CAP30_GROUP_KEYS = ("software","semiconductors","healthcare","energy","communication","finance","consumer_staples","industrials","consumer_discretionary")
+
+
+def us_cap30_presentation(path=US_CAP30_MAP_PATH):
+    """Owner-approved 30-stock view plus existing separate Bitcoin representatives."""
+    try:
+        if path.stat().st_size>64000:return None
+        data=json.loads(path.read_text(encoding="utf-8"))
+        if data.get("version")!=1 or not data.get("as_of"):return None
+        groups=data["groups"];btc=data["supplemental_bitcoin"];seen=set();ranks=set()
+        if tuple(g["key"] for g in groups)!=US_CAP30_GROUP_KEYS or btc["key"]!="bitcoin_related":return None
+        if [s["ticker"] for s in btc["stocks"]]!=["MSTR","COIN","IREN"]:return None
+        for g in groups+[btc]:
+            if not g["stocks"] or not isinstance(g["label"],str):return None
+            for stock in g["stocks"]:
+                ticker=stock["ticker"];name=stock["name"];cap=stock["market_cap_usd"]
+                if not isinstance(ticker,str) or not re.fullmatch(r"[A-Z][A-Z0-9.\-]{0,14}",ticker) or ticker in seen or ticker in US_MAP_EXCLUDED_SYMBOLS or ticker=="HOOD" or not isinstance(name,str) or not name.strip() or stock["exchange"] not in ("ND","NY","NA") or type(cap) not in (float,int) or not math.isfinite(cap) or cap<=0:return None
+                seen.add(ticker)
+                if g is not btc:
+                    rank=stock["rank"]
+                    if type(rank)!=int or rank in ranks:return None
+                    ranks.add(rank)
+        return data if len(seen)==33 and ranks==set(range(1,31)) else None
+    except (OSError,ValueError,TypeError,AttributeError,KeyError):
+        return None

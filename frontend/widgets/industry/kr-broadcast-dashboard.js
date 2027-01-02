@@ -159,7 +159,20 @@
     if(ctx)ctx.font='700 100px '+f;
     const measure=text=>ctx?ctx.measureText(String(text)).width/100:[...String(text)].reduce((sum,ch)=>sum+(/[가-힣]/.test(ch)?1:.64),0);
     const place=(node,r)=>{node.style.left=r.x+'px';node.style.top=r.y+'px';node.style.width=Math.max(0,r.width-1)+'px';node.style.height=Math.max(0,r.height-1)+'px';};
-    for(const box of layout.treemapRects(rows,w,h)){
+    let boxes=layout.treemapRects(rows,w,h);
+    if(center.dataset.htsCapMap==='true'&&w<700){
+      // Match the existing four vertical broadcast clusters; every group and stock still uses verified cap weights.
+      const bands=[['반도체','금융·디지털자산'],['지주·복합기업','정보기술','산업재'],['소비·유통','에너지·전력'],['헬스케어','소재·2차전지','커뮤니케이션']];
+      const total=rows.reduce((n,row)=>n+row.weight,0);let y=0;boxes=[];
+      bands.forEach((labels,index)=>{
+        const groupRows=rows.filter(row=>labels.includes(row.label));
+        if(!groupRows.length)return;
+        const bandH=index===bands.length-1?h-y:h*groupRows.reduce((n,row)=>n+row.weight,0)/total;
+        for(const box of layout.treemapRects(groupRows,w,bandH)){box.item.element.dataset.htsBand=String(index+1);boxes.push({...box,y:box.y+y});}
+        y+=bandH;
+      });
+    }else for(const row of rows)delete row.element.dataset.htsBand;
+    for(const box of boxes){
       const group=box.item,head=Math.round(layout.headerHeight(box.height));
       place(group.element,box);group.element.style.setProperty('--krbd-cap-head',head+'px');
       group.head.style.fontSize=Math.max(1,Math.floor(Math.min(15,(head-2)/1.12,(box.width-5)/Math.max(1,measure(group.head.textContent)))))+'px';

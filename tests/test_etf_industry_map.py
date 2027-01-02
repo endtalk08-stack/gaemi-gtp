@@ -181,6 +181,7 @@ class EtfIndustryMapTests(unittest.TestCase):
             "source": "kiwoom:websocket",
         }
         with (
+            patch.object(api, "_US_PRESENTATION", None),
             patch.object(api, "_get_us_industry_map", return_value=source),
             patch.object(api, "_get_us_industry_etf_quotes", return_value=[]),
             patch.object(api, "_get_daily_value_picks", return_value={}),
@@ -217,6 +218,7 @@ class EtfIndustryMapTests(unittest.TestCase):
         }]}
         featured = {"semiconductors": [featured_stock]}
         with (
+            patch.object(api, "_US_PRESENTATION", None),
             patch.object(api, "_get_us_industry_map", return_value=source),
             patch.object(api, "_get_us_industry_etf_quotes", return_value=[]),
             patch.object(api, "_get_daily_value_picks", return_value={}),
@@ -245,7 +247,8 @@ class EtfIndustryMapTests(unittest.TestCase):
             barrier.wait(timeout=2)
             return {"items": [{"name": codes[0], "symbol": codes[0], "market_cap_usd": 1}]}
 
-        with patch.object(api, "_get_us_industry_map", return_value=source), \
+        with patch.object(api, "_US_PRESENTATION", None), \
+             patch.object(api, "_get_us_industry_map", return_value=source), \
              patch.object(industries, "fetch_us_industry_stocks", side_effect=fetch) as calls, \
              patch.object(industries, "fetch_us_bitcoin_related_stocks", return_value=[]), \
              patch.object(api, "_get_us_industry_etf_quotes", return_value=[]):
@@ -291,7 +294,8 @@ class EtfIndustryMapTests(unittest.TestCase):
             barrier.wait(timeout=2)
             return []
 
-        with patch.object(api, "_get_us_industry_map", return_value=source), \
+        with patch.object(api, "_US_PRESENTATION", None), \
+             patch.object(api, "_get_us_industry_map", return_value=source), \
              patch.object(industries, "fetch_us_industry_stocks", side_effect=sector), \
              patch.object(industries, "fetch_us_bitcoin_related_stocks", side_effect=bitcoin), \
              patch.object(api, "_get_us_industry_etf_quotes", side_effect=etf):
@@ -330,25 +334,25 @@ class EtfIndustryMapTests(unittest.TestCase):
                   for s, e in group.items()}
         rows = {s: {"symbol": s, "name": s, "exchange": e, "price": 100.0}
                 for s, e in wanted.items()}
-        original = [{"key": "semiconductors", "stocks": [rows[s] for s in ("NVDA", "TSM", "AVGO")]},
+        original = [{"key": "semiconductors", "stocks": [rows[s] for s in ("NVDA", "MU", "AVGO")]},
                     {"key": "software", "stocks": [rows[s] for s in ("MSFT", "ORCL", "ANT")]},
                     {"key": "it_hardware", "stocks": [rows["AAPL"]]}]
         existing = {x["symbol"] for sector in original for x in sector["stocks"]}
         rank = {s: row for s, row in rows.items() if s not in existing and s != "IREN"}
         rank["UNRELATED"] = {"symbol": "UNRELATED", "exchange": "ND", "name": "Other"}
-        self.assertEqual(len(wanted), 50)
+        self.assertEqual(len(wanted), 33)
         with patch.object(api, "_featured_rank_identities", return_value=rank), \
              patch.object(industries, "_call_once", return_value={
                  "stk_cd": "IREN", "stex_tp": "ND", "stk_nm": "아이렌"}) as lookup:
             partial = api._get_featured_stock_rows(original)
-            self.assertEqual(sum(len(group) for group in partial.values()), 49)
+            self.assertEqual(sum(len(group) for group in partial.values()), 32)
             lookup.assert_not_called()
             complete = api._get_featured_stock_rows(original, resolve_missing=True)
             lookup.assert_called_once_with("usa20100", {"stex_tp": "ND", "stk_cd": "IREN"})
             self.assertEqual(set(x["symbol"] for group in complete.values() for x in group), set(wanted))
             self.assertIs(complete["semiconductors"][0], rows["NVDA"])
             self.assertNotIn("price", next(x for x in complete["semiconductors"] if x["symbol"] == "AMD"))
-            self.assertEqual([x["symbol"] for x in original[0]["stocks"]], ["NVDA", "TSM", "AVGO"])
+            self.assertEqual([x["symbol"] for x in original[0]["stocks"]], ["NVDA", "MU", "AVGO"])
         with patch.object(api, "_featured_rank_identities", return_value={}), \
              patch.object(industries, "_call_once") as lookup:
             cached = api._get_featured_stock_rows(original, resolve_missing=True)
@@ -359,7 +363,6 @@ class EtfIndustryMapTests(unittest.TestCase):
         from backend.providers.sector_map_registry import us_roster
         roster=us_roster()
         approved = {s: e for group in api._FEATURED_INDUSTRY_STOCKS.values() for s, e in group.items()}
-        approved.update(api._TARGETED_LIVE_STOCKS)
         approved.update(api._FEATURED_INDUSTRY_STOCKS['bitcoin_related'])
         original = {"items": [
             {"key": key, "stocks": [{"symbol": "UNRELATED", "exchange": "ND"}],
@@ -373,11 +376,13 @@ class EtfIndustryMapTests(unittest.TestCase):
         load.assert_not_called()  # the registered universe no longer depends on a retired sector lookup
         caps.assert_called_once_with()
         self.assertEqual(selected, approved)
-        self.assertEqual(len(selected), 51)
+        self.assertEqual(len(selected), 33)
         self.assertTrue({'MSTR','COIN','IREN'} <= set(selected))
         self.assertFalse(set(selected) & {"RTX", "CAT", "LIN", "WELL", "NEE", "COP", "SCCO", "PLD", "NEM", "SO", "EQIX", "DUK", "HOOD"})
-        self.assertEqual(selected["HD"], "NY")
-        self.assertEqual(selected["CIEN"], "NY")
+        self.assertNotIn("HD",selected)
+        self.assertNotIn("CIEN",selected)
+        self.assertNotIn("LNG",selected)
+        self.assertNotIn("VRT",selected)
         self.assertEqual(selected["BRKB"], "NY")
         self.assertNotIn("CRM", selected)
         top20 = {"NVDA": "ND", "MSFT": "ND", "WMT": "ND", "GOOGL": "ND"}
@@ -392,6 +397,8 @@ class EtfIndustryMapTests(unittest.TestCase):
         with (patch.object(api,"_REGISTERED_MAP_LEGACY_RETRY",0),
               patch.object(api,"_get_us_industry_map",side_effect=RuntimeError("provider_unavailable")) as catalog,
               patch.object(api,"_get_us_industry_etf_quotes",return_value=[]),
+              patch.object(industries,"fetch_us_industry_stocks",side_effect=AssertionError('cap30 must not call legacy per-industry rankings')),
+              patch.object(industries,"fetch_us_bitcoin_related_stocks",side_effect=AssertionError('cap30 must not query extra Bitcoin stocks')),
               patch.object(api,"_featured_rank_identities",return_value={}),
               patch.object(api,"_featured_caps",return_value={}),
               patch.object(api,"_us_close_get",return_value=None),
@@ -400,7 +407,9 @@ class EtfIndustryMapTests(unittest.TestCase):
               patch.dict(api._INDUSTRY_QUOTES,{},clear=True),patch.dict(api._TOP20_QUOTES,{},clear=True)):
             result=api._get_us_industry_map_with_stocks("heatmap")
             second=api._get_us_industry_map_with_stocks("heatmap")
-        catalog.assert_called_once()
+        catalog.assert_not_called()
+        self.assertEqual(result["presentation_version"],"us-cap30-presentation-v1")
+        self.assertEqual(sum(len(g["stocks"]) for g in result["presentation_groups"]),33)
         self.assertEqual(result["broad_sector_version"],"registered-11-sector-v2")
         self.assertEqual(len(result["broad_sectors"]),11)
         self.assertEqual([g["name"] for g in result["broad_sectors"]],[g["label"] for g in registry["groups"]])
@@ -423,28 +432,28 @@ class EtfIndustryMapTests(unittest.TestCase):
         calls = []
         def fetch(symbol, exchange):
             calls.append((symbol, exchange))
-            return None if symbol == "BRKB" and len(calls) <= 50 else 1e9 + len(calls)
+            return None if symbol == "BRKB" and len(calls) <= 33 else 1e9 + len(calls)
         day1 = _dt(2026, 12, 16, 1, 0, tzinfo=_tz.utc)   # 10:00 KST
         with _tempfile.TemporaryDirectory() as folder, self._fresh_caps_state():
             path = _Path(folder) / "caps.json"
             api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
-            self.assertEqual(len(calls), 50)
+            self.assertEqual(len(calls), 33)
             self.assertEqual(set(calls), set(wanted.items()))
             caps = api._featured_caps(path)
-            self.assertEqual(len(caps), 49)
+            self.assertEqual(len(caps), 32)
             self.assertNotIn("BRKB", caps)
             api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
-            self.assertEqual(calls[50:], [("BRKB", "NY")])
-            self.assertEqual(len(api._featured_caps(path)), 50)
+            self.assertEqual(calls[33:], [("BRKB", "NY")])
+            self.assertEqual(len(api._featured_caps(path)), 33)
             api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
-            self.assertEqual(len(calls), 51)
+            self.assertEqual(len(calls), 34)
             saved = api._read_featured_caps(path)
             self.assertEqual(saved["day"], "2026-12-16")
-            self.assertEqual(len(saved["caps"]), 50)
+            self.assertEqual(len(saved["caps"]), 33)
             # A restart reads the file instead of calling Kiwoom again.
             with patch.dict(api._FEATURED_CAPS, {"loaded": False, "day": None, "caps": {}, "done": set()}):
                 api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
-                self.assertEqual(len(calls), 51)
+                self.assertEqual(len(calls), 34)
                 self.assertEqual(api._featured_caps(path), saved["caps"])
             # Next pick day reads all again; a failed read keeps yesterday's value.
             day2 = _dt(2026, 12, 17, 1, 0, tzinfo=_tz.utc)
@@ -454,7 +463,7 @@ class EtfIndustryMapTests(unittest.TestCase):
                     raise RuntimeError("kiwoom down")
                 return 5e9
             api._refresh_featured_caps(now=day2, fetch=failing, path=path)
-            self.assertEqual(len(calls), 51 + 50)
+            self.assertEqual(len(calls), 34 + 33)
             caps = api._featured_caps(path)
             self.assertEqual(caps["NVDA"], saved["caps"]["NVDA"])
             self.assertEqual(caps["AAPL"], 5e9)

@@ -1329,13 +1329,13 @@
 #marketIndustryMap.industry-map-list.industry-map-treemap.registered-cap-treemap .industry-map-treemap-sector .industry-map-sector :is(.industry-map-sector-name,.industry-map-sector-change){
   font-size:var(--us-board-sector-head-font,12px)!important;line-height:1.1!important;
 }
-#marketIndustryMap.industry-map-list.industry-map-treemap.registered-cap-treemap .industry-map-stock.industry-map-stock-cap-fit {
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-stock.industry-map-stock-cap-fit {
   padding:0 2px!important;
 }
-#marketIndustryMap.industry-map-list.industry-map-treemap.registered-cap-treemap .industry-map-stock-cap-fit .industry-map-stock-name {
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-stock-cap-fit .industry-map-stock-name {
   font-size:var(--industry-treemap-font,12px)!important;white-space:pre!important;overflow-wrap:normal!important;word-break:normal!important;line-height:1.08!important;
 }
-#marketIndustryMap.industry-map-list.industry-map-treemap.registered-cap-treemap .industry-map-stock-cap-fit .industry-map-stock-change {
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-stock-cap-fit .industry-map-stock-change {
   font-size:var(--industry-treemap-rate-font,12px)!important;line-height:1.08!important;
 }
 .kr-sector-grid[data-layout="broadcast-dashboard"].krbd-cap-treemap {display:block!important;position:relative;min-height:0;overflow:hidden}
