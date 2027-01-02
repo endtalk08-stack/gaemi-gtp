@@ -1395,3 +1395,16 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
     margin-top: 0;
   }
 }
+
+/* A single signed move palette across broadcast market indicators, including
+   bonds/metals/forex/indices, and the overseas ranked sector panel. */
+:root[data-broadcast-market-layout] .central-widget-card.central-widget-card--kospi .central-widget-card__kospi-change--up{color:var(--gtp-market-up,#26a69a)!important}
+:root[data-broadcast-market-layout] .central-widget-card.central-widget-card--kospi .central-widget-card__kospi-change--down{color:var(--gtp-market-down,#ef5350)!important}
+:root[data-broadcast-market-layout] .central-widget-card__sparkline--up{color:var(--gtp-market-up,#26a69a)}
+:root[data-broadcast-market-layout] .central-widget-card__sparkline--down{color:var(--gtp-market-down,#ef5350)}
+:root[data-broadcast-market-layout] .gtp-perp-widget[data-direction="up"] .gtp-perp-widget__change{color:var(--gtp-market-up,#26a69a)}
+:root[data-broadcast-market-layout] .gtp-perp-widget[data-direction="down"] .gtp-perp-widget__change{color:var(--gtp-market-down,#ef5350)}
+.gswr-group[data-market="us"][data-direction="up"] :is(.gswr-strong,.gswr-rank),
+.gswr-group[data-market="us"] .gswr-rate[data-direction="up"]{color:var(--gtp-market-up,#26a69a)}
+.gswr-group[data-market="us"][data-direction="down"] :is(.gswr-strong,.gswr-rank),
+.gswr-group[data-market="us"] .gswr-rate[data-direction="down"]{color:var(--gtp-market-down,#ef5350)}
