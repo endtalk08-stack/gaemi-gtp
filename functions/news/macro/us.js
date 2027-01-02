@@ -426,11 +426,17 @@ const SECTOR_NEWS_CATEGORIES=new Set(['섹터','업종','테마']);
 export function withRelatedIndustryMarket(row) {
   if (row?.source!==OWN_SOURCE || row.market==='kr') return row;
   const sector=SECTOR_NEWS_CATEGORIES.has(row.main_category)||SECTOR_NEWS_CATEGORIES.has(row.category);
-  if (!sector && row.main_category!=='시장' && row.category!=='정책') return row;
+  // A real copper commodity event is separate from a mining company's stock classification.
+  // Require both its specific commodity-event headline and matching article body evidence.
+  const copper = row.category==='원자재' && row.article_format==='ai_body'
+    && /(?:정제동|구리)\s*(?:수입|수출|가격|선물|관세|공급|수요|재고)/u.test(text(row.title,500))
+    && /정제동|구리/u.test(text(row.body||row.summary,6000));
+  if (!sector && row.main_category!=='시장' && row.category!=='정책' && !copper) return row;
   const labels=[...list(row.related_themes,20,80),...list(row.related_sectors,20,80),...list(row.article_related_labels,40,80)];
   if (sector && row.sector_name) labels.push(row.sector_name);
   const related=labels.filter(v=>Object.hasOwn(RELATED_INDUSTRY_MARKETS,v)).map(v=>RELATED_INDUSTRY_MARKETS[v]);
-  return related.length ? {...row,market_relation:'industry',markets:[...new Set([...list(row.markets,10,30),...related])]} : row;
+  if (copper) related.push('구리');
+  return related.length ? {...row,market_relation:copper?'commodity':'industry',markets:[...new Set([...list(row.markets,10,30),...related])]} : row;
 }
 
 export async function macroFeed({ env }, original = false, withKrPopular = false) {
