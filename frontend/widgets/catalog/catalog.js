@@ -16,7 +16,7 @@
     'schedule-caption': { title: '일정 헤드라인', icon: 'radio-tower', description: '미국장 마감부터 다음 마감까지의 주요일정을 시간순으로 한 줄씩', defaultPlacement: 'center' },
     'news-feed': { title: '뉴스', icon: 'newspaper', description: '검색·분류별 뉴스 피드', defaultPlacement: 'center' },
     'schedule': { title: '주요일정', icon: 'calendar-days', description: '경제지표·실적 발표 일정 (발표·예측·이전)', defaultPlacement: 'right' },
-    'rising-sector': { title: '강세·약세 업종', icon: 'trending-up', description: 'ETF 업종 등락률 순위와 대표 종목 3개 순환', defaultPlacement: 'left' },
+    'rising-sector': { title: window.GaemiGTPIndustryDisplayNames?'강세·약세 섹터':'강세·약세 업종', icon: 'trending-up', description: 'ETF 섹터 등락률 순위와 대표 종목 3개 순환', defaultPlacement: 'left' },
     'industry': { title: '섹터맵', icon: 'layout-grid', description: '섹터 ETF 등락률 및 시가총액 상위 종목', defaultPlacement: 'center' },
     'kr-popular': { title: '개미인기종목', icon: 'list-ordered', description: '최근 1분 조회순위와 등락률', defaultPlacement: 'right' },
     'trading-value': { title: '거래대금', icon: 'list-ordered', description: '거래대금 TOP 100 순위 (가격 없음)', defaultPlacement: 'left' },

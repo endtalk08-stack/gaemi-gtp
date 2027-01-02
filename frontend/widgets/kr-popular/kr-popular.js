@@ -213,8 +213,9 @@
       parts.age.title=Number.isFinite(published)?new Date(published).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'';
       updateArticleAge(parts.age);
       setText(parts.category,item.category||'');parts.category.hidden=!parts.category.textContent;
-      setText(parts.taxonomySector,(item.relatedSectors||[item.sector]).filter(Boolean).join(' · '));parts.taxonomySector.hidden=!parts.taxonomySector.textContent;
-      setText(parts.taxonomyThemes,(item.industries||item.themes||[]).join(' · '));parts.taxonomyThemes.hidden=!parts.taxonomyThemes.textContent;
+      const projected=Array.isArray(item.sectorLabels)?item.sectorLabels:null;
+      setText(parts.taxonomySector,projected?'':(item.relatedSectors||[item.sector]).filter(Boolean).join(' · '));parts.taxonomySector.hidden=!parts.taxonomySector.textContent;
+      setText(parts.taxonomyThemes,(projected||item.industries||item.themes||[]).join(' · '));parts.taxonomyThemes.hidden=!parts.taxonomyThemes.textContent;
       parts.taxonomy.title=[parts.taxonomySector.textContent,parts.taxonomyThemes.textContent].filter(Boolean).join(' · ');
       parts.taxonomy.hidden=!parts.taxonomy.title;
       setText(parts.issue,item.title||item.keyword);parts.issue.title=item.title||item.keyword;parts.issue.hidden=false;
@@ -288,7 +289,8 @@
       setText(parts.rate,displayed);parts.rate.dataset.direction=missing(rate)?'none':rate>0?'up':rate<0?'down':'flat';
       row.dataset.popularRate=displayed;
       const original=Array.isArray(item.themes)?[...new Set(item.themes.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()))]:[];
-      const industries=(window.GaemiGTPIndustryDisplayNames?.labelsForStock?.(item.symbol,original)||original).join(' · ');
+      const sectors=Array.isArray(item.sector_labels)?item.sector_labels:(window.GaemiGTPIndustryDisplayNames?.labelsForStock?.(item.symbol,original)||original);
+      const industries=[...new Set(sectors.filter(x=>typeof x==='string'&&x.trim()))].join(' · ');
       setText(parts.taxonomyThemes,industries);
       parts.taxonomyThemes.hidden=!industries;parts.taxonomy.hidden=!industries;
       parts.taxonomy.title=original.join(' · ')||industries;

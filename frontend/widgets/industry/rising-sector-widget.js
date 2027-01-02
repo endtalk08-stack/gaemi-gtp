@@ -150,7 +150,7 @@
     const wrap=el('div','gswr-group');wrap.dataset.direction=row.direction;wrap.dataset.market=data.market;
     wrap.title=(data.mode==='close'?'정규장 종가 '+data.session_date+' · ':data.stale?'마지막 확인 시세 · ':'')+row.name+' '+row.change_pct.toFixed(2)+'% · '+row.code+' · '+data.as_of;
     const rank=el('div','gswr-rank',String(row.displayRank));rank.append(el('small','','위'));
-    const groupName=data.source===NEW_SOURCE?(window.GaemiGTPIndustryDisplayNames?.labelFor?.(row.name)||row.name):row.name;
+    const one=Boolean(window.GaemiGTPIndustryDisplayNames),groupName=data.source===NEW_SOURCE?(row.sector_labels?.[0]||window.GaemiGTPIndustryDisplayNames?.labelFor?.(row.name)||row.name):row.name;
     const sector=el('div','gswr-sector-line');sector.style.setProperty('--gswr-stock-units',stockUnits(groupName));sector.append(el('div','gswr-name',groupName),rateNode(row.change_pct));paintRate(sector.lastElementChild,row.change_pct);
     const names=el('div','gswr-stocks');
     row.stocks.forEach((stock,stockIndex)=>{
@@ -168,14 +168,14 @@
       if(ownSector||displayedIndustries.length){
         const taxonomy=el('span','gswr-stock-taxonomy');
         const sectorTag=el('span','gswr-stock-taxonomy-sector',ownSector),themeTag=el('span','gswr-stock-taxonomy-themes',displayedIndustries.join(' · '));
-        sectorTag.hidden=!ownSector;themeTag.hidden=!displayedIndustries.length;
+        sectorTag.hidden=one||!ownSector;themeTag.hidden=!displayedIndustries.length;
         taxonomy.title=[ownSector,...ownThemes].filter(Boolean).join(' · ')||groupName;
         taxonomy.append(sectorTag,themeTag);label.append(taxonomy);
       }
       paintRate(rate,stock.change_pct);names.append(label);
     });
-    const rankLine=el('div','gswr-rank-line');rankLine.append(rank,el('div','gswr-label','업종'));
-    wrap.append(el('div','gswr-strong',row.direction==='down'?'약세 업종':'강세 업종'),rankLine,sector);
+    const rankLine=el('div','gswr-rank-line');rankLine.append(rank,el('div','gswr-label',one?'섹터':'업종'));
+    wrap.append(el('div','gswr-strong',row.direction==='down'?(one?'약세 섹터':'약세 업종'):(one?'강세 섹터':'강세 업종')),rankLine,sector);
     if(data.market==='us'||data.market==='kr'){
       const news=el('div','gswr-sector-news');news.dataset.gswrSectorNews='true';news.hidden=true;
       news.setAttribute('aria-label',row.direction==='down'?'해당 업종 하락 분석':'해당 업종 상승 분석');

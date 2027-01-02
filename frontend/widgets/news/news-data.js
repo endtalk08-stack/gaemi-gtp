@@ -190,7 +190,8 @@
       const category=clean(row.rule_category||row.display_category||row.category||main);
       const relatedSectors=list(row.related_classifications?.sectors);
       const industries=list(row.related_classifications?.industries);
-      items.push({id,symbol,name,kind,mark,keyword,title:title||keyword,category,relatedSectors,industries,sector,themes:shownThemes,published_at:row.published_at});
+      const sectorLabels=window.GaemiGTPNewsWidget?.unifiedSectorMode?window.GaemiGTPNewsWidget.articleSectorLabels(row):undefined;
+      items.push({id,symbol,name,kind,mark,keyword,title:title||keyword,category,relatedSectors,industries,sector,themes:shownThemes,...(Array.isArray(sectorLabels)?{sectorLabels}:{}),published_at:row.published_at});
       seen.add(id);
     }
     return {ok:true,market:'us',mode:'latest_news',as_of:items[0]?.published_at||null,items};

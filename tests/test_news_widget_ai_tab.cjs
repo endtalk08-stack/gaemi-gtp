@@ -23,7 +23,7 @@ const macro = { ok: true, items: [
     url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' },
 ] };
 
-async function widget(t, marketSnapshot = snapshot, pageMode, registerReader) {
+async function widget(t, marketSnapshot = snapshot, pageMode, registerReader, unifiedSector=false) {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>',
     { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
@@ -33,6 +33,7 @@ async function widget(t, marketSnapshot = snapshot, pageMode, registerReader) {
   w.fetch = async (url) => { requested.push(url);
     return { ok: true, json: async () => (url === '/news/ai/us/profiles' ? intros
       : url === '/news/macro/us' ? macro : url === '/news/ai/us/market?include=kr' ? marketSnapshot : { ok: false }) }; };
+  if(unifiedSector)w.eval(read('frontend/js/industry-display-labels.js'));
   w.eval(read('frontend/widgets/news/us-news-ai.js'));
   w.eval(read('frontend/widgets/news/us-macro-news.js'));
   w.eval(read('frontend/widgets/news/news-widget.js'));
@@ -3028,4 +3029,27 @@ test('shared middle labels do not change the explicitly stored main category',as
  assert.ok(root.querySelector('[data-gnw-open="macro:stock-commodity"]'));
  root.querySelector('[data-gnw-cat="시장"]').click();root.querySelector('[data-gnw-sub="원자재"]').click();
  assert.equal(root.querySelector('[data-gnw-open="macro:stock-commodity"]'),null);
+});
+
+
+test('single sector tab and article tags use verified sector_labels without mixing company classifications',async t=>{
+ const {root,w}=await widget(t,{ok:true,items:[]},'news',undefined,true);
+ const loader=w.GaemiGTPUsMacroNews;
+ const base={source:'개미지티피',published_at:new Date().toISOString(),related_sectors:['기초소재'],related_themes:['귀금속']};
+ const sector=loader.shape({...base,id:'sector-test',category:'왜 올랐어?',main_category:'업종',article_format:'us_sector_why_up',sector_name:'금광',title:'금광 상승 분석',body:'원문 유지',related_classifications:{sectors:['기초소재'],industries:['귀금속'],sector_labels:['금광']}});
+ const theme=loader.shape({...base,id:'theme-test',category:'움직임',main_category:'테마',article_format:'us_theme_close',title:'구리 뉴스',related_classifications:{sectors:['기초소재'],industries:['기타 금속/광물'],sector_labels:['구리']}});
+ const stock=loader.shape({...base,id:'stock-test',category:'계약',main_category:'종목',title:'종목 계약',tickers:['COPR'],related_classifications:{sectors:['기초소재'],industries:['귀금속'],sector_labels:['금광']},stock_classifications:[{symbol:'COPR',sector:'기초소재',industry:'기타 금속/광물',sector_labels:['구리']}]});
+ const unknown=loader.shape({...base,id:'unknown-test',category:'계약',main_category:'종목',title:'미확인 뉴스',related_classifications:{sectors:['기초소재'],industries:['귀금속'],sector_labels:[]}});
+ loader.newsItems=()=>[sector,theme,stock,unknown];
+ w.GaemiGTPNewsWidget.setItems([]);
+ assert.deepEqual([...root.querySelectorAll('[data-gnw-cat]')].map(n=>n.textContent),['전체','외신','시장','섹터','종목']);
+ root.querySelector('[data-gnw-cat="업종"]').click();
+ assert.deepEqual([...root.querySelectorAll('[data-gnw-open]')].map(n=>n.dataset.gnwOpen).sort(),['sector-test','theme-test']);
+ assert.ok(w.GaemiGTPNewsWidget.categoriesOf(theme).includes('섹터'));
+ assert.ok(!w.GaemiGTPNewsWidget.categoriesOf(theme).includes('업종'));
+ assert.deepEqual(Array.from(w.GaemiGTPNewsWidget.articleSectorLabels(stock)),['금광']);
+ assert.deepEqual(Array.from(w.GaemiGTPNewsWidget.articleSectorLabels(unknown)),[]);
+ root.querySelector('[data-gnw-open="sector-test"]').click();
+ const related=[...root.querySelectorAll('.gnw-detail-section')].filter(n=>/관련 (섹터|업종)/.test(n.querySelector('h4')?.textContent));
+ assert.equal(related.length,1);assert.equal(related[0].querySelector('h4').textContent,'관련 섹터');assert.equal(related[0].querySelector('.gnw-chip').textContent,'금광');
 });

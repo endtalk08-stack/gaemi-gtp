@@ -127,7 +127,7 @@
   }
   // The center's optional news-frequency view reuses the same 24h ranker
   // and normalized news snapshot as the home page. No new provider or quote poll.
-  const newsTopicKinds=['sector','theme','stock'];
+  const newsTopicKinds=window.GaemiGTPIndustryDisplayNames?['sector','stock']:['sector','theme','stock'];
   const newsTopicLabels={sector:'섹터',theme:'업종',stock:'종목'};
   const sectorControlShows=new WeakMap();
   let topicView=null;

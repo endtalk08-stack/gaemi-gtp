@@ -1050,12 +1050,12 @@
   // No mount, timers or data requests occur when callers request the markup.
   function recordingWidgetCardMarkup(id) {
       if (id === 'rising-sector') {
-        return `<article class="central-widget-card central-widget-card--rising-sector" data-central-widget-id="rising-sector" aria-label="강세·약세 업종 위젯">
-          <div class="gsc-head gswr-head"><span class="gsc-head__title" data-widget-drag-handle="rising-sector" title="끌어서 이동">강세·약세 업종</span>
+        return `<article class="central-widget-card central-widget-card--rising-sector" data-central-widget-id="rising-sector" aria-label="${window.GaemiGTPIndustryDisplayNames?'강세·약세 섹터':'강세·약세 업종'} 위젯">
+          <div class="gsc-head gswr-head"><span class="gsc-head__title" data-widget-drag-handle="rising-sector" title="끌어서 이동">${window.GaemiGTPIndustryDisplayNames?'강세·약세 섹터':'강세·약세 업종'}</span>
             <div class="gswr-menu-host"><button type="button" class="gsc-head__button gswr-menu-toggle" data-gswr-menu-toggle aria-label="국내·해외 선택" title="시장 선택" aria-expanded="false" aria-controls="gswrMarketMenu">⋯</button><div id="gswrMarketMenu" class="gswr-market-menu" data-gswr-menu role="group" aria-label="시장 선택" hidden><button type="button" class="gswr-market" data-gswr-market="kr" aria-pressed="false">국내</button><button type="button" class="gswr-market" data-gswr-market="us" aria-pressed="false">해외</button></div></div>
-            <button type="button" class="gsc-head__button" data-gswr-fold aria-expanded="true" aria-controls="gswrBody" aria-label="강세·약세 업종 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
-            <button type="button" class="gsc-head__button" data-central-widget-remove="rising-sector" onclick="window.GaemiGTPWidgetDock.remove('rising-sector')" aria-label="강세·약세 업종 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
-          <div id="gswrBody" class="gswr-content" data-gswr-content role="region" aria-label="강세·약세 업종 순위"><div class="gswr-empty">순위 불러오는 중…</div></div>
+            <button type="button" class="gsc-head__button" data-gswr-fold aria-expanded="true" aria-controls="gswrBody" aria-label="${window.GaemiGTPIndustryDisplayNames?'강세·약세 섹터':'강세·약세 업종'} 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+            <button type="button" class="gsc-head__button" data-central-widget-remove="rising-sector" onclick="window.GaemiGTPWidgetDock.remove('rising-sector')" aria-label="${window.GaemiGTPIndustryDisplayNames?'강세·약세 섹터':'강세·약세 업종'} 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+          <div id="gswrBody" class="gswr-content" data-gswr-content role="region" aria-label="${window.GaemiGTPIndustryDisplayNames?'강세·약세 섹터':'강세·약세 업종'} 순위"><div class="gswr-empty">순위 불러오는 중…</div></div>
         </article>`;
       }
       if (id === 'kr-popular') {
