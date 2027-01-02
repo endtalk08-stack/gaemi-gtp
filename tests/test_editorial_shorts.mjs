@@ -23,7 +23,7 @@ test('shorts read the selected detail with existing voice/character and do not e
   assert.match(local,/broadcastText\(article\)/);
   assert.match(local,/voiceForBroadcastItem\(directText \?/);
   assert.doesNotMatch(local,/startBroadcast|broadcast\.queue|showBroadcastCaption|BroadcastChannel/);
-  assert.match(ui,/playEditorialShort\?\.\(selected\?\.article,setPhase,\{directText:text,stockEffects:/);
+  assert.match(ui,/playEditorialShort\?\.\(selected\?\.article,setPhase,\{directText:text,fullSpeechEffects:/);
   assert.match(ui,/data-esh-script maxlength="1200"/);
   assert.match(local,/directText \|\| \(article \? broadcastText\(article\)/);
   assert.match(ui,/mouth_open\.webp/);
@@ -48,7 +48,7 @@ test('Shorts controls belong to the draggable widget header and redundant guidan
   assert.doesNotMatch(edit,/준비됐어요\. 저장한 초안은 자동으로 발행되지 않아요/);
 });
 
-test('admin-only stock pops use the actual WAV duration, switch immediately, and expire',()=>{
+test('existing broadcast registered mentions use actual WAV duration, switch immediately, and expire',()=>{
  const sandbox={window:{}};runInNewContext(read('js/editorial-stock-mentions.js'),sandbox);
  const api=sandbox.window.GaemiGTPEditorialStockMentions;
  const entries=[{symbol:'NVDA',name:'엔비디아'},{symbol:'AMD',name:'AMD',explicit:true},{symbol:'AVGO',name:'브로드컴'},{symbol:'MU',name:'마이크론'},{symbol:'AAPL',name:'애플'},{symbol:'AI',name:'AI'}];
@@ -69,10 +69,10 @@ test('admin-only stock pops use the actual WAV duration, switch immediately, and
  assert.match(desk,/editorial-stock-mentions\.js/);assert.match(index,/editorial-stock-mentions\.js/);
  assert.match(news,/function startBroadcastMention\(audio,spoken,item\)\{\s*if\(!IS_BROADCAST_PAGE\)return;/);
  assert.match(ui,/if\(!portrait\|\|!mention\?\.symbol/);
- assert.match(news,/stockEffects\.active\(mentionCues,audio\.currentTime\)/);
+ assert.match(news,/mentionApi\.active\(mentionCues,audio\.currentTime\)/);
 });
 
-test('opt-in Shorts playback invokes full-word matcher with the actual issuer registry and refreshed scripts',()=>{
+test('full-word Shorts playback invokes the matcher with the actual issuer registry and refreshed scripts',()=>{
  assert.match(desk,/editorial-stock-mentions\.js\?v=20270102-all-spoken-v11/);
  assert.match(desk,/news-widget\.js\?v=[^"]+full-word-noun-strict-v9/);
  const real=news.slice(news.indexOf('function playEditorialShort('),news.indexOf('function hideBroadcastTalker('));
@@ -95,4 +95,46 @@ test('opt-in Shorts playback invokes full-word matcher with the actual issuer re
  assert.ok(handle);
  assert.deepEqual(seen,[{text:article.title,registered:collect,entries:registry}]);
  handle.stop();
+});
+
+
+test('admin retains only the checked full-word pop control; both play and recording use it',()=>{
+ const head=ui.match(/head\.innerHTML=.*$/m)?.[0]||'';
+ assert.match(head,/전체 멘트 팝<input type="checkbox" data-esh-full-speech checked>/);
+ assert.doesNotMatch(head,/data-esh-stock-effects|종목 팝 효과|전체 멘트 팝 \(테스트\)/);
+ assert.doesNotMatch(ui,/stockEffects|model\.stockMention|stockMentionPop/);
+ assert.match(ui,/fullSpeechPop\(model\.fullSpeechCue\)/);
+ assert.match(ui,/const stretch=max\/width;/);
+ assert.match(ui,/ctx\.fillStyle=light\?'#35373a':'#b8b8b8'/);
+ assert.match(ui,/directText:text,fullSpeechEffects:size\.value==='1080'&&fullSpeech\.checked/);
+ assert.match(ui,/directText:directText\(\),fullSpeechEffects:size\.value==='1080'&&fullSpeech\.checked,prepareAudio:/);
+ assert.match(ui,/fullSpeech\.disabled=locked\|\|size\.value!=='1080'/);
+});
+test('deprecated partial pop flags cannot activate pop matching in the administrator',()=>{
+ const real=news.slice(news.indexOf('function playEditorialShort('),news.indexOf('function hideBroadcastTalker('));
+ const seen=[];
+ const invoke=new Function('seen',`
+  const IS_EDITORIAL=true,deskControl={},broadcast={running:false,previewing:false};
+  const window={GaemiGTPEditorialStockMentions:{fullSpeechMentions(){seen.push('full');return [];}}};
+  let editorialShortSession=null;
+  const broadcastText=item=>item.title,broadcastSpeechText=text=>text;
+  const editorialMentionEntries=()=>{seen.push('registry');return [];};
+  const speechMentionMatches=()=>{seen.push('registration');return [];};
+  const TTS_ENDPOINT='unused',voiceForBroadcastItem=()=>'',fetch=()=>new Promise(()=>{});
+  ${real}
+  return playEditorialShort({title:'반도체와 엔비디아'},()=>{},{stockEffects:true,fullSpeechEffects:false});
+ `);
+ const handle=invoke(seen);
+ assert.ok(handle);assert.deepEqual(seen,[]);handle.stop();
+});
+
+test('full pop keeps unregistered connectors and verbs across market and company sentences',()=>{
+ const sandbox={window:{}};
+ runInNewContext(read('js/editorial-stock-mentions.js'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const spoken='반도체 수요가 늘어났고 기업은 투자 계획을 발표했다.';
+ const registered=api.collect(spoken,[],[{kind:'sector',label:'반도체'},{kind:'keyword',label:'투자'}]);
+ const full=api.fullSpeechMentions(spoken,registered,[]);
+ assert.deepEqual(Array.from(full,x=>x.name),['반도체','수요가','늘어났고','기업은','투자','계획을','발표했다']);
+ assert.ok(full.length>registered.length);
 });

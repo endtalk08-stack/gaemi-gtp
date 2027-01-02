@@ -3051,8 +3051,9 @@ test('popular rank routes reuse exact registered sector and theme metadata in bo
  const ud=await usRes.json();assert.equal(usRes.status,200);assert.deepEqual(ud.items[0].themes,['반도체']);assert.deepEqual(ud.items[1].themes,['금융/렌탈/리스']);assert.equal(ud.items[2].themes,undefined);assert.equal(ur.length,3);
 });
 
-test('administrator recording preserves exact pixel dimensions, waits for voice, and captures only its audio',async()=>{
+test('administrator recording preserves exact pixel dimensions, waits for voice, and captures only its audio',async t=>{
  const dom=new JSDOM('<section data-central-widget-id="editorial-shorts"><div id="host"></div></section>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
+ t.after(()=>dom.window.close());
  const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],drawn=[],drawLog=[],translations=[],fills=[],lastDirect='',lastFull=false,lastStock=false;
  w.ResizeObserver=class{observe(){}};
  w.HTMLImageElement.prototype.decode=async()=>{};
@@ -3176,7 +3177,9 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  d.querySelector('[data-esh-play]').click();assert.equal(tts,2);report('speaking');now+=800;report('mouth','half');
  // Real portrait canvas draw path: the same callback drives preview and recording.
  w.GaemiGTPTickerMarks={stock:symbol=>({label:symbol,color:'#548b16'})};
- assert.equal(d.querySelector('[data-esh-stock-effects]').checked,true);
+ assert.equal(d.querySelector('[data-esh-stock-effects]'),null);
+ assert.equal(d.querySelector('[data-esh-full-speech]').checked,true);
+ assert.equal(lastFull,true);assert.equal(lastStock,undefined);
  let effectAt=painted.length;
  report('mouth','half',{symbol:'NVDA',name:'엔비디아',age:.12,remaining:.8,interrupted:true});
  assert.ok(painted.slice(effectAt).includes('엔비디아'));assert.ok(!painted.slice(effectAt).includes('NVDA'),'stock name only, no logo or ticker chip');
@@ -3311,14 +3314,17 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.ok([...directFields.querySelectorAll('input,textarea')].every(el=>!el.disabled));
  mode.value='article';mode.dispatchEvent(new w.Event('change'));assert.equal(script.value,'내 멘트');assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');assert.equal(aiCalls,0);
  playButton.click();assert.equal(lastDirect,'');report('finished');
- const full=d.querySelector('[data-esh-full-speech]');assert.equal(full.checked,false);
+ const full=d.querySelector('[data-esh-full-speech]');assert.equal(full.checked,true);
  full.checked=true;full.dispatchEvent(new w.Event('change'));
- playButton.click();assert.equal(lastFull,true);assert.equal(lastStock,false);assert.equal(full.disabled,true);
+ playButton.click();assert.equal(lastFull,true);assert.equal(lastStock,undefined);assert.equal(full.disabled,true);
  report('speaking');let phraseAt=painted.length,positionAt=translations.length;report('mouth','open',{symbol:'word:0',name:'삼십',age:.12,remaining:1});
  assert.ok(painted.slice(phraseAt).includes('삼십'));assert.equal(sample('삼십').fill,'#b8b8b8','only full-word pop uses soft white');assert.ok(painted.slice(phraseAt).includes('공급망 진입 기대감'),'full word mode preserves the fixed lower caption');assert.ok(translations.slice(positionAt).some(([x,y])=>x===540&&Math.abs(y-1920*.615)<8),'word uses the existing stock pop position');
  report('mouth','open',{symbol:'word:1',name:'퍼센트',age:.12,remaining:1});assert.ok(painted.includes('퍼센트'));
  report('finished');assert.equal(full.disabled,false);assert.ok(painted.includes('공급망 진입 기대감'));
  full.checked=false;full.dispatchEvent(new w.Event('change'));
+ playButton.click();assert.equal(lastFull,false);assert.equal(lastStock,undefined);report('speaking');
+ const offAt=painted.length;report('mouth','open',{symbol:'word:0',name:'팝없음확인',age:.12,remaining:1});
+ assert.ok(!painted.slice(offAt).includes('팝없음확인'),'disabling full pop never falls back to partial pop');report('finished');
  mode.value='gaemirong';mode.dispatchEvent(new w.Event('change'));assert.equal(playButton.disabled,true);assert.equal(aiCalls,0);
  await gen.onclick();assert.equal(aiCalls,1);assert.match(ai.value,/야그들아/);assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');assert.equal(d.querySelector('[data-esh-keyword]').textContent,'공급망 진입 기대감');
  playButton.click();assert.equal(lastDirect,ai.value);report('finished');assert.equal(aiCalls,1);
