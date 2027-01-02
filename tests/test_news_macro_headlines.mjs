@@ -749,3 +749,14 @@ test('copper market widget links require commodity subject in the title and body
  assert.deepEqual(withRelatedIndustryMarket({...base,category:'실적'}).markets,[]);
  assert.deepEqual(withRelatedIndustryMarket({...base,market:'kr'}).markets,[]);
 });
+
+test('explicit US/Fed policy-rate article attaches to Treasury widgets, not unrelated foreign-rate news',()=>{
+ const base={source:'개미지티피',main_category:'시장',category:'금리',article_format:'ai_body',markets:['달러'],title:'연준, 기준금리 동결 전망',body:'미국 연준은 기준금리 동결 가능성을 시사했다.'};
+ const related=withRelatedIndustryMarket(base);assert.deepEqual(related.markets,['달러','미 국채']);
+ assert.equal(related.market_relation,'rate');assert.equal(related.title,base.title);assert.equal(related.body,base.body);
+ assert.deepEqual(withRelatedIndustryMarket({...base,title:'영국 기준금리 인상, 연준 상황도 주목'}).markets,['달러']);
+ assert.deepEqual(withRelatedIndustryMarket({...base,title:'연준, 일본 기준금리 인상 영향 평가'}).markets,['달러']);
+ assert.deepEqual(withRelatedIndustryMarket({...base,title:'연준 발언에 시장 긴장'}).markets,['달러']);
+ assert.deepEqual(withRelatedIndustryMarket({...base,body:'일본은행 기준금리 인상 가능성'}).markets,['달러']);
+ assert.deepEqual(withRelatedIndustryMarket({...base,category:'경영'}).markets,['달러']);
+});
