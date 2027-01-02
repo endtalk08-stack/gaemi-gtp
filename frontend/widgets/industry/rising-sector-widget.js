@@ -85,22 +85,32 @@
     const seen=new Set();
     return entries.sort((a,b)=>b.at-a.at).filter(entry=>!seen.has(entry.key)&&seen.add(entry.key)).slice(0,1);
   }
+  function sectorNewsAge(at,now=Date.now()){
+    const minutes=Math.max(0,Math.floor((now-at)/60000));
+    if(!minutes)return '방금';
+    if(minutes<60)return minutes+'분전';
+    const hours=Math.floor(minutes/60);
+    return hours<24?hours+'시간전':Math.floor(hours/24)+'일전';
+  }
   function paintSectorNews(target=card,rows=sectorSourceRows){
     if(!target?.isConnected)return;
     for(const block of target.querySelectorAll('[data-gswr-sector-news]')){
       const context=sectorNewsContext.get(block);
       if(!context)continue;
       const news=selectSectorNews(context,rows);
-      const key=JSON.stringify(news.map(row=>[row.key,row.text]));
+      const key=JSON.stringify(news.map(row=>[row.key,row.text,row.at]));
       if(block.dataset.newsKey!==key){
         block.dataset.newsKey=key;
         block.replaceChildren(...news.map(entry=>{
           const line=el('div','gswr-sector-news-line');
           const mark=el('span','gswr-sector-news-check','✓');mark.setAttribute('aria-hidden','true');
           const text=el('span','gswr-sector-news-text',entry.text);text.title=entry.text;
-          line.append(mark,text);return line;
+          const age=el('time','gswr-sector-news-age',sectorNewsAge(entry.at));
+          age.dateTime=new Date(entry.at).toISOString();age.title=new Date(entry.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
+          text.tabIndex=0;line.append(mark,text,age);return line;
         }));
       }
+      if(news.length){const age=block.querySelector('.gswr-sector-news-age');if(age)age.textContent=sectorNewsAge(news[0].at);}
       block.hidden=!news.length;
     }
   }
