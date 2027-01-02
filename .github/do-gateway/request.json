@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-https.service"}
+{"operation":"run","path":"ops/do-gateway/verify_broad_sector_maps_20270102.py","request_id":"broad_sector_map_actual_tls_20270102_0933","timeout":120}
