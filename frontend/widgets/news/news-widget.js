@@ -4,7 +4,8 @@
   const AI_CATEGORY = '움직임';
   const WHY_UP = '왜 올랐어?', WHY_DOWN = '왜 하락했어?';
   // 대분류 (always one row); all configured middle filters are available under every non-전체 tab.
-  const MAIN = ['전체','속보','시장','업종','테마','종목'];
+  const SINGLE_SECTOR = Boolean(window.GaemiGTPIndustryDisplayNames);
+  const MAIN = SINGLE_SECTOR ? ['전체','속보','시장','업종','종목'] : ['전체','속보','시장','업종','테마','종목'];
   const SUBS = {
     // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 기술적 -> 움직임 -> 수급 -> 회사 소식.
     // 기술적(민재 2026-12-19): 나중 키움 조건검색 기술적 뉴스 자리. 경영: 임원 인사·이사회·CEO 계약·기부 같은 회사 경영 소식.
@@ -107,8 +108,8 @@
   ];
   const BROADCAST_CATEGORIES = ['속보', '시장', '업종', '종목'];
   const DEFAULT_CATEGORY_VOICES = { 속보: 'M1', 시장: 'F1', 업종: 'F1', 종목: 'F1' };
-  const categoryLabel = category => category === '속보' ? '외신' : category === '업종' ? '섹터' : category;
-  const tabLabel = category => category === '테마' ? '업종' : categoryLabel(category);
+  const categoryLabel = category => category === '속보' ? '외신' : category === '업종' || (SINGLE_SECTOR && ['테마','섹터'].includes(category)) ? '섹터' : category;
+  const tabLabel = category => !SINGLE_SECTOR && category === '테마' ? '업종' : categoryLabel(category);
   const IS_EDITORIAL = /^\/editorial(?:\.html)?\/?$/.test(window.location.pathname);
   const IS_BROADCAST_PAGE = !IS_EDITORIAL && window.GaemiGTPPageMode === 'broadcast';
   const VOICE_PREFS_KEY = IS_EDITORIAL ? 'gaemiGTP_editorial_anchor_voices_v1' : 'gaemiGTP_news_anchor_voices_v1';
@@ -574,12 +575,22 @@
   // 섹터·테마 tabs list only news the site writes for them (owner 2026-12-17): our own 업종 news
   // (ETF category). Stock news (analyst, earnings, Alpaca), wire and other outside articles keep
   // their sector/theme labels but stay in their own tabs, so one article never shows in both.
-  const ownSectorThemeNews = item => !isForeign(item) && (mainOf(item) === '업종' || isThemeClose(item) || (item?.ai?.reuters && mainOf(item) === '테마'));
+  const ownSectorThemeNews = item => !isForeign(item) && (mainOf(item) === '업종' || isThemeClose(item) || (item?.ai?.reuters && mainOf(item) === '테마') || (SINGLE_SECTOR && mainOf(item)==='테마'));
   function articleTaxonomyLabels(item,kind) {
     const field=kind==='sector'?'sectors':'industries';
     // Existing archives may predate the new projection. Do not erase their search metadata.
     const values=item?.related_classifications ? item.related_classifications[field] : item?.[kind==='sector'?'related_sectors':'related_themes'];
     return Array.isArray(values)?[...new Set(values.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()))]:[];
+  }
+  // One public sector field. A verified empty projection is intentionally
+  // empty; no invented membership, or company tags substituted for article topics.
+  function articleSectorLabels(item){
+    const projected=item?.related_classifications?.sector_labels;
+    if(Array.isArray(projected))return [...new Set(projected.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()))];
+    const detailed=articleTaxonomyLabels(item,'industry'),broad=articleTaxonomyLabels(item,'sector');
+    const saved=item?.related_classifications?(detailed.length?detailed:broad):[...broad,...detailed];
+    const helper=window.GaemiGTPIndustryDisplayNames;
+    return [...new Set(saved.map(x=>helper?.labelFor?.(x)??x).filter(Boolean))];
   }
   function taxonomyLabels(item, field) {
     return Array.isArray(item?.[field])
@@ -593,7 +604,7 @@
   function matches(item) {
     const c=eligibleNews(item) && inCategory(item);
     const q=normalizeNewsSearch(query);
-    const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[]),...taxonomyLabels(item,'related_sectors'),...taxonomyLabels(item,'related_themes'),...articleTaxonomyLabels(item,'sector'),...articleTaxonomyLabels(item,'industry')];
+    const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[]),...taxonomyLabels(item,'related_sectors'),...taxonomyLabels(item,'related_themes'),...articleTaxonomyLabels(item,'sector'),...articleTaxonomyLabels(item,'industry'),...articleSectorLabels(item)];
     return c && (!q || fields.map(normalizeNewsSearch).join(' ').includes(q));
   }
   // Theme movements may also match directional filters; market movement is now the display subcategory.
@@ -612,6 +623,7 @@
     if (tab === '속보') return isWire(item) && (!part || subOf(item) === part);
     const main = isWire(item) ? wireMainOf(item) : mainOf(item);
     const field = taxonomyField(tab);
+    if(SINGLE_SECTOR && ['업종','테마'].includes(tab))return ownSectorThemeNews(item)&&subMatches(item,part)&&(!label||articleSectorLabels(item).includes(label));
     if (field) {
       if (!subMatches(item, part)) return false;
       if (item.related_classifications) {
@@ -725,8 +737,7 @@
         ${category?` <span class="gnw-list-category">${escape(category==='속보'?'외신':category)}</span>`:''}
         ${listMark(identity)}
         <span class="gnw-title">${escape(title)}</span>
-        ${labels('sector').map(label=>` <span class="gnw-list-sector">${escape(label)}</span>`).join('')}
-        ${labels('industry').map(label=>` <span class="gnw-list-industry">${escape(label)}</span>`).join('')}
+        ${SINGLE_SECTOR?articleSectorLabels(item).map(label=>` <span class="gnw-list-industry">${escape(label)}</span>`).join(''):labels('sector').map(label=>` <span class="gnw-list-sector">${escape(label)}</span>`).join('')+labels('industry').map(label=>` <span class="gnw-list-industry">${escape(label)}</span>`).join('')}
       </div></div></button>`;
     return row;
   }
@@ -1164,7 +1175,7 @@
       node.innerHTML = '<div class="gnw-onair-subject" data-gnw-onair-subject></div><div class="gnw-onair-classification"><span data-gnw-onair-main></span><span data-gnw-onair-sub></span></div>';
       document.body.appendChild(node);
     }
-    const displayMain = isSectorWhyUp(item)||isThemeClose(item)||meta.main==='테마'?'업종':categoryLabel(meta.main);
+    const displayMain = isSectorWhyUp(item)||isThemeClose(item)||meta.main==='테마'?(SINGLE_SECTOR?'섹터':'업종'):categoryLabel(meta.main);
     node.querySelector('[data-gnw-onair-subject]').textContent = meta.subject || displayMain;
     node.querySelector('[data-gnw-onair-main]').textContent = meta.subject ? displayMain : '';
     node.querySelector('[data-gnw-onair-sub]').textContent = meta.sub;
@@ -1186,8 +1197,8 @@
   function showBroadcastTaxonomy(item) {
     if (!IS_BROADCAST_PAGE) return;
     // Use every saved sector/theme exactly as registered. No ranking or guessing.
-    const sectors = articleTaxonomyLabels(item,'sector');
-    const themes = articleTaxonomyLabels(item,'industry');
+    const sectors = SINGLE_SECTOR?articleSectorLabels(item):articleTaxonomyLabels(item,'sector');
+    const themes = SINGLE_SECTOR?[]:articleTaxonomyLabels(item,'industry');
     let node = document.querySelector('[data-gnw-onair-taxonomy]');
     if (!node) {
       node = document.createElement('div');
@@ -1533,12 +1544,12 @@
     // Use the same verified subject, category, movement and taxonomy as the live character.
     // The recorder reuses data without mutating the article or the broadcast presentation.
     const meta = broadcastHeadlineMetadata(item);
-    const sectors = articleTaxonomyLabels(item,'sector');
-    const themes = articleTaxonomyLabels(item,'industry');
+    const sectors = SINGLE_SECTOR?articleSectorLabels(item):articleTaxonomyLabels(item,'sector');
+    const themes = SINGLE_SECTOR?[]:articleTaxonomyLabels(item,'industry');
     const caption = String(broadcastCaption(item)||'');
     const subject = meta.subject || categoryLabel(meta.main) || '개미 FM';
     const keyword = subject && caption.startsWith(subject+' ') ? caption.slice(subject.length+1) : caption;
-    return {subject,market:'',main:meta.subject?(isSectorWhyUp(item)||isThemeClose(item)||meta.main==='테마'?'업종':categoryLabel(meta.main)):'',sub:meta.sub,direction:meta.direction,keyword,
+    return {subject,market:'',main:meta.subject?(isSectorWhyUp(item)||isThemeClose(item)||meta.main==='테마'?(SINGLE_SECTOR?'섹터':'업종'):categoryLabel(meta.main)):'',sub:meta.sub,direction:meta.direction,keyword,
       sectors,themes,tags:[...sectors,...themes]};
   }
   function playEditorialShort(article, report, options = {}) {
@@ -2372,8 +2383,7 @@
       ${bodyHtml}
       ${item.indicator_intro ? `<section class="gnw-detail-section"><h4>지표 설명</h4><p class="gnw-stock-intro">${escape(item.indicator_intro)}</p></section>` : ''}
       ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
-      ${articleTaxonomyLabels(item,'sector').length ? `<section class="gnw-detail-section"><h4>관련 섹터</h4><div class="gnw-chips">${chips(articleTaxonomyLabels(item,'sector'))}</div></section>` : ''}
-      ${articleTaxonomyLabels(item,'industry').length ? `<section class="gnw-detail-section"><h4>관련 업종</h4><div class="gnw-chips">${chips(articleTaxonomyLabels(item,'industry'))}</div></section>` : ''}
+      ${SINGLE_SECTOR?(articleSectorLabels(item).length?`<section class="gnw-detail-section"><h4>관련 섹터</h4><div class="gnw-chips">${chips(articleSectorLabels(item))}</div></section>`:''):(articleTaxonomyLabels(item,'sector').length ? `<section class="gnw-detail-section"><h4>관련 섹터</h4><div class="gnw-chips">${chips(articleTaxonomyLabels(item,'sector'))}</div></section>` : '')+(articleTaxonomyLabels(item,'industry').length ? `<section class="gnw-detail-section"><h4>관련 업종</h4><div class="gnw-chips">${chips(articleTaxonomyLabels(item,'industry'))}</div></section>` : '')}
       ${item.tickers?.length ? `<section class="gnw-detail-section"><h4>관련 종목</h4><div class="gnw-stock-list">${stockRows}</div></section>` : ''}
       ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>기사 관련 이슈</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}
@@ -2558,7 +2568,7 @@
     return [...out];
   }
   // captionOf: the same keyword caption the broadcast shows while reading an article (뉴스 페이지 첫 화면 최신 기사 5줄, 민재 2026-12-21).
-  window.GaemiGTPNewsWidget={mount,setItems,articleTaxonomyLabels,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption,categoriesOf,
+  window.GaemiGTPNewsWidget={mount,setItems,articleTaxonomyLabels,articleSectorLabels,unifiedSectorMode:SINGLE_SECTOR,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption,categoriesOf,
     captionOf: broadcastCaption,
     ...(IS_BROADCAST_PAGE?{toggleHeaderBroadcast,stopBroadcastReading:stopBroadcast,isHeaderLiveActive,updateHeaderBroadcastUI}:{}),
     playEditorialShort, configureEditorial(control){if (IS_EDITORIAL) { deskControl=control;render(); }}};
