@@ -330,7 +330,7 @@ test('broadcast QQQ excludes Reuters, shows four central and three sidebar headl
 });
 
 
-test('Bitcoin widgets omit articles excluded by the existing typed taxonomy search', async (t) => {
+test('Bitcoin widgets retain explicit market articles and analyses independently of typed taxonomy search', async (t) => {
   const dom=new JSDOM('<!doctype html><body><div class="central-widget-card--kospi" data-central-widget-id="btc-usd"></div><div class="central-widget-card--kospi" data-central-widget-id="btc-krw"></div><div class="central-widget-card--kospi" data-central-widget-id="wti"></div></body>',{runScripts:'outside-only'});
   const w=dom.window; t.after(()=>w.close());
   const now=Date.parse('2026-12-29T06:40:00+09:00');w.Date.now=()=>now;w.setInterval=()=>0;
@@ -343,12 +343,13 @@ test('Bitcoin widgets omit articles excluded by the existing typed taxonomy sear
   w.GaemiGTPUsMacroNews={load:async()=>rows,rows:()=>rows};w.fetch=async()=>({ok:true,json:async()=>({ok:true,items:[{asset:'btc',status:'ok',generated_at:'2026-12-28T21:00:00Z',headline:'비트코인 시장 분석'}]})});
   w.eval(read('frontend/widgets/market-tags/market-tags.js'));
   const tags=w.GaemiGTPMarketTags.tagsByCard(rows,now);
-  assert.equal(tags['btc-usd'],undefined);assert.equal(tags['btc-krw'],undefined);assert.equal(tags.wti[0].tag,'원유 재고 발표');
+  assert.equal(tags['btc-usd'][0].tag,btc.keyword);assert.equal(tags['btc-krw'][0].tag,btc.keyword);assert.equal(tags.wti[0].tag,'원유 재고 발표');
   const shared=w.GaemiGTPMarketTags.tagsByCard([...rows,both],now);
-  assert.equal(shared['btc-usd'].length,1);assert.equal(shared['btc-usd'][0].tag,'시장 테마 기사');
+  assert.deepEqual(Array.from(shared['btc-usd'],x=>x.tag),[btc.keyword,'시장 테마 기사']);
   await w.GaemiGTPMarketTags.refresh();
   const d=w.document;const selector=id=>'[data-central-widget-id="'+id+'"] [data-market-tags]';
-  assert.equal(d.querySelector(selector('btc-usd')),null);assert.equal(d.querySelector(selector('btc-krw')),null);
+  assert.ok(d.querySelector(selector('btc-usd')));assert.ok(d.querySelector(selector('btc-krw')));
+  assert.match(d.querySelector(selector('btc-usd')).textContent,/비트코인 시장 분석/);
   assert.ok(d.querySelector(selector('wti')));
   rows=[btc,oil]; await w.GaemiGTPMarketTags.refresh();
   assert.ok(d.querySelector(selector('btc-usd')));assert.ok(d.querySelector(selector('btc-krw')));
@@ -390,3 +391,27 @@ test('whole-provider market stories carry their verified oil issue without alter
 });
 
 test('explicit industry-linked headline reaches the semiconductor widget',()=>{const dom=new JSDOM('',{runScripts:'outside-only'}),w=dom.window,now=Date.now();w.eval(read('frontend/widgets/market-tags/market-tags.js'));const row={source:'개미지티피',main_category:'종목',category:'정책',article_format:'ai_body',market_relation:'industry',keyword:'AI 칩 수출 규제',issues:['AI 칩 수출 규제'],markets:['필라델피아 반도체'],published_at:new Date(now-60000).toISOString()};const cards=w.GaemiGTPMarketTags.tagsByCard([row,{...row,market_relation:undefined,issues:['개별 기업']}],now);assert.deepEqual(Array.from(cards.sox,x=>x.tag),['AI 칩 수출 규제']);dom.window.close();});
+
+test('explicit copper links and grouped market members remain independent of Nasdaq futures and Reuters direct Nasdaq',async()=>{
+ const now=Date.parse('2027-01-02T14:10:00Z');
+ const dom=new JSDOM('<html data-broadcast-market-layout><body><div class="central-widget-card--kospi" data-central-widget-id="gold" data-market-group="2"></div><div class="central-widget-card--kospi" data-central-widget-id="copper" data-market-group-source="gold"></div><div class="central-widget-card--kospi" data-central-widget-id="us-10y" data-market-group="2"></div><div class="central-widget-card--kospi" data-central-widget-id="us-2y" data-market-group-source="us-10y"></div><div class="central-widget-card--kospi" data-central-widget-id="qqq" data-market-group="3"></div><div class="central-widget-card--kospi" data-central-widget-id="nasdaq-futures"></div></body></html>',{runScripts:'outside-only'});
+ const w=dom.window;w.Date.now=()=>now;w.setInterval=()=>0;
+ const row=(keyword,markets,fields={})=>({source:'개미지티피',main_category:'시장',category:'원자재',article_format:'ai_body',keyword,issues:[keyword],markets,published_at:new Date(now-60000).toISOString(),...fields});
+ const rows=[row('정제동 수입 관세 15%',['구리'],{main_category:'종목',market_relation:'commodity'}),row('미국채 금리 전망',['미 국채'],{category:'금리'}),row('SPY 관련 시장 뉴스',['S&P500'],{category:'지수',provider:'Reuters'}),row('Reuters QQQ 제외',['나스닥100'],{category:'지수',provider:'Reuters'}),row('관련 없는 뉴스',[],{main_category:'종목'})];
+ w.GaemiGTPUsMacroNews={load:async()=>rows,rows:()=>rows};w.fetch=async()=>({ok:true,json:async()=>({ok:true,items:[]})});
+ w.eval(read('frontend/widgets/market-tags/market-tags.js'));
+ const api=w.GaemiGTPMarketTags,cards=api.tagsByCard(rows,now);
+ assert.equal(cards.copper[0].tag,'정제동 수입 관세 15%');
+ assert.equal(cards.gold,undefined);assert.equal(cards.qqq,undefined);
+ assert.equal(cards['us-2y'][0].tag,'미국채 금리 전망');assert.equal(cards['us-10y'][0].tag,'미국채 금리 전망');
+ assert.deepEqual(Array.from(api.groupedNewsIds('gold',true)),['gold','copper']);
+ assert.deepEqual(Array.from(api.groupedNewsIds('qqq',true)),['qqq','spy','dia']);
+ assert.deepEqual(Array.from(api.groupedNewsIds('nasdaq-futures',false)),['qqq']);
+ await api.refresh();
+ const line=id=>w.document.querySelector('[data-central-widget-id="'+id+'"] [data-market-tags]');
+ assert.equal(line('gold').textContent,'정제동 수입 관세 15%');
+ assert.equal(line('us-10y').textContent,'미국채 금리 전망');
+ assert.equal(line('qqq').textContent,'SPY 관련 시장 뉴스');
+ assert.equal(line('nasdaq-futures'),null);assert.equal(line('copper'),null);assert.equal(line('us-2y'),null);
+ dom.window.close();
+});
