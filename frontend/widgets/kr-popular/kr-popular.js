@@ -85,7 +85,7 @@
   function startDetailCycle(){stopDetailCycle();updateVisibleDetails();}
   function refreshVisibleKeywords() {
     if (!active?.isConnected || preview) return;
-    if (market==='us') {paint(last,false,false);return;}
+    if (market==='us'||grouped(active)) {paint(last,false,false);return;}
     const approved=approvalKeywords();
     for(const row of active.querySelectorAll('#krPopularRows > li')){
       const parts=rowParts.get(row);if(!parts)continue;
@@ -140,7 +140,7 @@
     setText(node,age);node.hidden=!age;
   }
   function refreshUsArticleAges(){
-    if(market!=='us'||folded||!active?.isConnected||!visible(active))return;
+    if(folded||!active?.isConnected||!visible(active)||!active.classList.contains('kr-popular--us-popular-rank'))return;
     active.querySelectorAll('[data-us-news-published-at]').forEach(updateArticleAge);
   }
   // Fill the remaining visible right-sidebar height with spacing, never with
@@ -244,7 +244,21 @@
     const name=stripUsAdr(item.display_name||original);
     return name.replace(/\s+(?:주식회사|유한회사|인코퍼레이티드|리미티드|Inc\.?|Ltd\.?|Corp\.?)$/i,'').trim()||name;
   }
-  function paintUsPopular(host,data,collapsed,animatePage,snapshot,error=false){
+  // Domestic ranking uses the same compact presentation as overseas. Match
+  // Korean articles by the registered ticker; when a historic row has no
+  // ticker, only an exact approved Korean issuer name may be used.
+  function attachKrPopularStockNews(data){
+    if(!Array.isArray(data?.items))return data;
+    const shared=window.GaemiGTPNewsData?.attachPopularStockNews?.(data)||data;
+    const names=new Map(),now=Date.now();
+    for(const r of (window.GaemiGTPUsMacroNews?.rows?.()||[]).slice().sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at))){
+      const at=Date.parse(r?.published_at),title=typeof r?.title==='string'?r.title.trim():'';
+      if(r?.article_format!=='kr_popular_published_summary'||!r.stock_name||!title||!Number.isFinite(at)||at>now||now-at>=86400000)continue;
+      const key=exactName(r.stock_name);if(!names.has(key))names.set(key,{title,published_at:r.published_at,tickers:Array.isArray(r.tickers)?r.tickers:[]});
+    }
+    return {...shared,items:shared.items.map(r=>{const candidate=names.get(exactName(r.name));const match=candidate&&(!r.symbol||!candidate.tickers.length||candidate.tickers.includes(r.symbol));return {...r,related_article:r.related_article||(match?{title:candidate.title,published_at:candidate.published_at}:null)};})};
+  }
+  function paintUsPopular(host,data,collapsed,animatePage,snapshot,error=false,selected='us'){
     const out=host.querySelector('.kr-popular__rows'),message=host.querySelector('.kr-popular__message');
     host.classList.add('kr-popular--us-news','kr-popular--typography','kr-popular--us-popular-rank');
     host.classList.remove('kr-popular--us-news-expanded');
@@ -252,20 +266,23 @@
     heading.textContent='인기종목';
     const observed=Date.parse(data?.rank_as_of);
     heading.title=Number.isFinite(observed)?(data.stale?'마지막 확인 순위 · ':'')+new Date(observed).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'';
-    host.querySelectorAll('[data-kr-popular-market]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.krPopularMarket==='us')));
-    const source=snapshot?data:window.GaemiGTPNewsData?.attachPopularStockNews?.(data)||data;
+    host.querySelectorAll('[data-kr-popular-market]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.krPopularMarket===selected)));
+    const source=snapshot?data:selected==='kr'?attachKrPopularStockNews(data):(window.GaemiGTPNewsData?.attachPopularStockNews?.(data)||data);
     const used=new Set();
-    const all=(Array.isArray(source?.items)?source.items:[]).filter(r=>Number.isInteger(r?.rank)&&r.rank>=1&&r.rank<=20&&typeof r.symbol==='string'&&r.symbol&&typeof r.name==='string'&&!used.has(r.rank)&&used.add(r.rank)).sort((a,b)=>a.rank-b.rank);
-    const page=snapshot?Math.min(1,Math.max(0,Number(snapshot.page)||0)):usPage;
+    const all=(Array.isArray(source?.items)?source.items:[]).filter(r=>Number.isInteger(r?.rank)&&r.rank>=1&&r.rank<=20&&typeof r.name==='string'&&r.name.trim()&&(selected==='kr'||(typeof r.symbol==='string'&&r.symbol))&&!used.has(r.rank)&&used.add(r.rank)).sort((a,b)=>a.rank-b.rank);
+    const preferredPage=snapshot?Math.min(1,Math.max(0,Number(snapshot.page)||0)):usPage;
+    const page=selected==='kr'&&preferredPage===1&&!all.some(r=>r.rank>US_NEWS_PAGE_SIZE)?0:preferredPage;
     const rows=all.filter(r=>r.rank>page*US_NEWS_PAGE_SIZE&&r.rank<=(page+1)*US_NEWS_PAGE_SIZE);
     host.querySelector('[data-kr-popular-group-head]').hidden=true;
     const moreButton=host.querySelector('[data-kr-popular-more]');moreButton.hidden=true;
-    if(out.dataset.popularMarket!=='us-popular')out.replaceChildren();
-    out.dataset.popularMarket='us-popular';out.dataset.popularPage=String(page+1);
+    const mode=selected+'-popular';
+    if(out.dataset.popularMarket!==mode)out.replaceChildren();
+    out.dataset.popularMarket=mode;out.dataset.popularPage=String(page+1);
     const old=new Map(Array.from(out.children).map(row=>[row.dataset.popularStock,row]));
     const ordered=[];
     for(const item of rows){
-      let row=old.get(item.symbol),parts=row&&rowParts.get(row);
+      const identity=item.symbol||exactName(item.name);
+      let row=old.get(identity),parts=row&&rowParts.get(row);
       if(!parts){
         row=document.createElement('li');row.className='market-stock-row kr-popular__row';
         const content=document.createElement('div');content.className='market-stock-content market-stock-oneline';
@@ -283,11 +300,11 @@
         line.append(left,viewport);headline.append(line,newsLine);content.append(headline);row.append(content);
         parts={rank,ticker,name,rate,taxonomy,taxonomyThemes,issue,age,newsLine};rowParts.set(row,parts);
       }
-      row.dataset.popularStock=item.symbol;row.dataset.popularRank=String(item.rank);
+      row.dataset.popularStock=identity;row.dataset.popularRank=String(item.rank);
       row.classList.toggle('kr-popular__hero',item.rank===rows[0]?.rank);
       setText(parts.rank,item.rank+'위');
-      updateUsTicker(parts.ticker,item.symbol);
-      const name=popularShortName(item);
+      updateUsTicker(parts.ticker,item.symbol||'');
+      const name=selected==='kr'?String(item.name).trim():popularShortName(item);
       setText(parts.name,name);parts.name.title=item.name;
       const rate=item.change_pct,displayed=missing(rate)?'—':(rate>0?'+':'')+rate.toFixed(2)+'%';
       setText(parts.rate,displayed);parts.rate.dataset.direction=missing(rate)?'none':rate>0?'up':rate<0?'down':'flat';
@@ -298,7 +315,7 @@
       const known=[...new Set(sectors.filter(x=>typeof x==='string'&&x.trim()))];
       // The compact rank shows the primary sector; all verified memberships
       // remain available in the same sector field and in the tooltip/search.
-      const industries=projected?(known[0]||''):known.join(' · ');
+      const industries=selected==='kr'||projected?(known[0]||''):known.join(' · ');
       setText(parts.taxonomyThemes,industries);
       parts.taxonomyThemes.hidden=!industries;parts.taxonomy.hidden=!industries;
       parts.taxonomy.title=known.join(' · ')||original.join(' · ');
@@ -312,13 +329,13 @@
     const keep=new Set(ordered);for(const node of Array.from(out.children))if(!keep.has(node))node.remove();
     for(const [i,row] of ordered.entries())if(out.children[i]!==row)out.insertBefore(row,out.children[i]||null);
     if(animatePage&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)ordered.forEach((row,i)=>row.animate?.([{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'translateY(0)'}],{duration:650,delay:35*i,easing:'cubic-bezier(.2,.75,.25,1)'}));
-    message.textContent=rows.length?'':error?'순위 데이터 없음':'순위 불러오는 중…';message.hidden=collapsed||!message.textContent;
+    message.textContent=preview&&selected==='kr'?'예시 데이터':rows.length?'':error?'순위 데이터 없음':'순위 불러오는 중…';message.hidden=collapsed||!message.textContent;
     if(!snapshot&&!collapsed)fitUsNewsSpacing(host);
   }
   const elSpan=cls=>label(cls,'');
   function currentIndustryDirection(){return window.GaemiGTPRisingSectorWidget?.currentDirection?.()||null;}
   function applyUsPage(direction,animate=true){
-    if(market!=='us'||!active?.isConnected||folded||!visible(active)||!grouped(active)||!['up','down'].includes(direction))return false;
+    if(!active?.isConnected||folded||!visible(active)||!grouped(active)||!['up','down'].includes(direction))return false;
     const next=direction==='down'?1:0;
     if(next===usPage)return true;
     usPage=next;paint(last,false,false,animate);return true;
@@ -326,7 +343,8 @@
   function paint(data, error, animateUpdates = true, animatePage = false, snapshot = null) {
     const host=snapshot?.host || active, selected=snapshot?.market || market, collapsed=snapshot ? false : folded;
     if (!host?.isConnected) return;
-    if(selected==='us'){if(snapshot&&['latest_news','company_news'].includes(data?.mode)){host.classList.remove('kr-popular--us-popular-rank');paintUsNews(host,data,collapsed,animatePage,snapshot);}else paintUsPopular(host,data,collapsed,animatePage,snapshot,error);return;}
+    if(selected==='us'){if(snapshot&&['latest_news','company_news'].includes(data?.mode)){host.classList.remove('kr-popular--us-popular-rank');paintUsNews(host,data,collapsed,animatePage,snapshot);}else paintUsPopular(host,data,collapsed,animatePage,snapshot,error,selected);return;}
+    if(!snapshot&&grouped(host)){paintUsPopular(host,data,collapsed,animatePage,snapshot,error,selected);return;}
     host.classList.remove('kr-popular--us-news','kr-popular--us-news-expanded','kr-popular--us-popular-rank');
     host.querySelector('.kr-popular__rows')?.style.removeProperty('--us-news-fill-height');
     const out = host.querySelector('.kr-popular__rows');
@@ -541,7 +559,7 @@
       if (!json?.ok || ((!preview||market==='us') && json.market !== market) || !Array.isArray(json.items) || !json.items.length) throw Error('unavailable');
       if (myGeneration !== generation || signal.aborted || request.signal.aborted) return;
       last = json;
-      if(market==='us'){const direction=currentIndustryDirection();if(direction)usPage=direction==='down'?1:0;}
+      if(market==='us'||grouped(active)){const direction=currentIndustryDirection();if(direction)usPage=direction==='down'?1:0;}
       paint(last, json.stale === true);
       if (!preview && market==='kr') void window.GaemiGTPUsMacroNews?.load?.();
     } catch {
@@ -570,7 +588,7 @@
     message.hidden = folded || !message.textContent;
     const moreButton = widget.querySelector('[data-kr-popular-more]');
     if (moreButton) moreButton.hidden = market==='us' || grouped(widget) || folded || !Array.isArray(last?.items) || last.items.length <= 10;
-    const groupHead=widget.querySelector('[data-kr-popular-group-head]');if(groupHead)groupHead.hidden=market==='us'||folded||!grouped(widget)||!last?.items?.length;
+    const groupHead=widget.querySelector('[data-kr-popular-group-head]');if(groupHead)groupHead.hidden=true;
   }
   function initializeMarkup(host) {
     host.className = 'gtv kr-popular';
@@ -656,21 +674,7 @@
       paint(last, false);
     }
     if (folded || !nextVisible) return;
-    if(grouped(active)&&market!=='us'){
-      paint(last,false,false);
-      const shared=window.GaemiGTPBroadcastSideRoll;
-      const canRoll=()=>!folded&&visible(active)&&grouped(active)&&last&&groupPages.length>=2;
-      const advance=()=>{stopDetailCycle();groupIndex=groupPages[(groupPages.indexOf(groupIndex)+1)%groupPages.length];};
-      if(shared)unsubscribeRoll=shared.subscribe(phase=>{
-        if(!canRoll())return;
-        if(phase==='in'){advance();paint(last,false,false,false);}
-        shared.animate(active.querySelectorAll('.kr-popular__group-start,.kr-popular__group-end,#krPopularRows > .market-stock-row'),phase);
-      });
-      else rollTimer=setInterval(()=>{
-        if(!canRoll())return;advance();paint(last,false,false,true);
-      },10000);
-    }
-    if(market==='us'){
+    if(market==='us'||grouped(active)){
       const direction=currentIndustryDirection();if(direction)usPage=direction==='down'?1:0;
       paint(last,false,false);
       unsubscribeNews=window.GaemiGTPNewsData?.subscribe?.(()=>refreshVisibleKeywords());

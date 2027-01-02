@@ -1,6 +1,6 @@
 import { authorizeEditor } from '../../_lib/editorial-auth.js';
 import { krPopularCompanyMetadata } from '../../_lib/kr-popular-company-profiles.js';
-import { readKrCompanyRegistry } from '../../_lib/kr-company-registry.js';
+import { readKrCompanyRegistry, readKrLegacyCompanyRegistry } from '../../_lib/kr-company-registry.js';
 import { stockSectorLabels } from '../../_lib/canonical-sector-labels.js';
 import { readStockClassifications } from '../../_lib/news-stock-classification.js';
 
@@ -55,11 +55,19 @@ export async function serveKoreanPopularity({ request, env }, authorize = author
   // Reuse existing company classifications for the owner-authorized rank response. No new feed.
   const registry = await readKrCompanyRegistry(env);
   const fixed=await readStockClassifications(env);
+  let legacy;
   for (const item of latest.data.items) {
     const name = item.name.trim();
     const saved = krPopularCompanyMetadata(name);
-    const profile = saved.related_sectors?.length ? saved : registry.get(name);
+    let profile = saved.related_sectors?.length ? saved : registry.get(name);
+    if(!saved.tickers?.length&&!profile?.tickers?.length){
+      legacy ||= await readKrLegacyCompanyRegistry(env);
+      profile=legacy.get(name);
+    }
     const symbol=saved.tickers?.[0]||profile?.tickers?.[0];
+    // Existing exact issuer registry supplies the mark/news identity; unknown
+    // names stay visible without inventing a ticker.
+    if(typeof symbol==='string'&&/^[0-9][A-Z0-9]{5}$/.test(symbol)) item.symbol=symbol;
     const registration=fixed?.lookup(symbol);
     Object.assign(item,fixed?.sectorLabels(symbol)||stockSectorLabels(symbol));
     const sector = fixed?registration?.sector:profile?.related_sectors?.[0];
