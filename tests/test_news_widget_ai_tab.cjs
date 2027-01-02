@@ -2882,16 +2882,19 @@ test('selected repeat reads only exact chosen articles in click order, ignoring 
  assert.equal(root.querySelector('.gnw-replay-selection'),null);
 });
 
-test('news widget flows unchanged headline and canonical article labels after time, category, mark and name',async t=>{
+test('news widget flows unchanged headline and canonical article labels after time, category and ticker',async t=>{
  const {root,w}=await widget(t,{ok:true,items:[]});
  w.eval(read('frontend/js/ticker-marks.js'));
  const title='엔비디아 수요 증가와 공급 계약을 설명하는 실제 긴 기사 제목';
  const row={id:'ordered-row',source:'개미지티피',category:'계약',title,stock_name:'엔비디아',tickers:['NVDA'],published_at:'2027-01-02T00:11:00Z',related_classifications:{sectors:['정보기술'],industries:['반도체']},stock_classifications:[{symbol:'NVDA',sector:'금융',industry:'틀린 소속'}]};
  w.GaemiGTPNewsWidget.setItems([row,{id:'no-time',source:'개미지티피',category:'경제',title:'시장 일반 소식'}]);
  const heading=root.querySelector('[data-gnw-open="ordered-row"] .gnw-list-heading');
- assert.deepEqual([...heading.children].map(x=>x.className),['gnw-list-time','gnw-list-category','gnw-list-mark','gnw-list-subject','gnw-title','gnw-list-sector','gnw-list-industry']);
+ assert.deepEqual([...heading.children].map(x=>x.className),['gnw-list-time','gnw-list-category','gnw-list-mark','gnw-title','gnw-list-sector','gnw-list-industry']);
  assert.equal(heading.querySelector('.gnw-list-time').textContent,'09:11');
  assert.equal(heading.querySelector('.gnw-list-category').textContent,'계약');
+ assert.equal(heading.querySelector('.gnw-list-mark').textContent,'NVDA');
+ assert.equal(heading.querySelector('.gnw-list-subject'),null);
+ assert.equal(heading.querySelector('.gnw-list-mark').title,'NVDA 엔비디아');
  assert.equal(heading.querySelector('.gnw-title').textContent,title);
  assert.equal(heading.querySelector('.gnw-list-sector').textContent,'정보기술');
  assert.equal(heading.querySelector('.gnw-list-industry').textContent,'반도체');
@@ -2932,4 +2935,32 @@ test('empty market directions and future saved middle labels remain selectable w
   root.querySelector('[data-gnw-sub="신규분류"]').click();
   assert.equal(Boolean(root.querySelector('[data-gnw-open="future-wire"]')),cat==='속보');
  }
+});
+
+
+test('news list shows uniform text tickers, not company logos or separate names, and omits unknown marks',async t=>{
+ const {root,w}=await widget(t);
+ w.eval(read('frontend/js/ticker-marks.js'));
+ w.eval(read('frontend/shell/left-market-sidebar/stock-marks.js'));
+ const now=new Date().toISOString();
+ const items=[
+ {id:'logo',source:'개미지티피',category:'제품',title:'엔비디아 새 제품',stock_name:'엔비디아',tickers:['NVDA'],published_at:now},
+ {id:'kr',source:'개미지티피',category:'실적',title:'삼성전자 실적 발표',stock_name:'삼성전자',tickers:['005930'],published_at:now},
+ {id:'amazon',source:'개미지티피',category:'법률',title:'인도 전자상거래 소비자 보호 개정안 시행',stock_name:'아마존',tickers:['AMZN'],published_at:now},
+ {id:'unknown',source:'FinancialJuice',category:'속보',title:'시장 일반 외신',published_at:now},
+ {id:'ambiguous',source:'개미지티피',category:'제품',title:'여러 관련 기업 기사',tickers:['NVDA','TSLA'],published_at:now}
+ ];
+ w.GaemiGTPNewsWidget.setItems(items);
+ const row=id=>root.querySelector('[data-gnw-open="'+id+'"]');
+ for(const [id,ticker] of [['logo','NVDA'],['kr','005930'],['amazon','AMZN']]){
+  assert.equal(row(id).querySelector('.gnw-list-mark').textContent,ticker);
+  assert.equal(row(id).querySelector('.gnw-list-mark svg'),null);
+  assert.equal(row(id).querySelector('.gnw-list-subject'),null);
+ }
+ assert.equal(row('amazon').querySelector('.gnw-title').textContent,items[2].title);
+ assert.equal(row('unknown').querySelector('.gnw-list-mark'),null);
+ assert.equal(row('ambiguous').querySelector('.gnw-list-mark'),null);
+ assert.match(read('frontend/widgets/news/news-widget.css'),/\.gnw-list-mark \{[^}]*width:40px; min-width:40px; max-width:40px; height:18px/);
+ const css=read('frontend/widgets/news/news-widget.css');
+ for(const rule of ['.gnw-list-sector { color:#177c57; }','.gnw-list-industry { color:#285fbb; }','.dark .gnw-list-sector { color:#6cc5a0; }','.dark .gnw-list-industry { color:#80a9ef; }'])assert.ok(css.includes(rule));
 });

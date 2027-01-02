@@ -55,14 +55,13 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-list-time { display:inline; margin-inline-end:6px; color:var(--gtp-muted); font-size:15px; line-height:20px; font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; }
 /* Single-line rows share the 32px minimum; longer headlines grow without clipping. */
 .gnw-list-heading .gnw-title { display:inline; min-width:0; white-space:normal; overflow-wrap:anywhere; word-break:normal; }
-.gnw-list-category,.gnw-list-subject,.gnw-list-sector,.gnw-list-industry { display:inline; margin-inline-end:6px; font-size:15px; line-height:1.55; overflow-wrap:anywhere; }
+.gnw-list-category,.gnw-list-sector,.gnw-list-industry { display:inline; margin-inline-end:6px; font-size:15px; line-height:1.55; overflow-wrap:anywhere; }
 .gnw-list-category { color:#C5A65C; font-weight:500; }
-.gnw-list-subject { color:var(--gtp-text); font-weight:600; }
-.gnw-list-sector { color:var(--gtp-muted); }
-.gnw-list-industry { color:var(--gtp-muted); }
-.gnw-list-mark { display:inline-flex; min-width:18px; max-width:36px; height:18px; align-items:center; justify-content:center; vertical-align:middle; box-sizing:border-box; padding:0 3px; margin-inline-end:4px; border-radius:2px; color:#fff; font-size:9px; font-weight:700; line-height:1; white-space:nowrap; }
-.gnw-list-mark--logo { background:transparent; width:18px; padding:0; }
-.gnw-list-mark svg { width:18px; height:18px; }
+.gnw-list-sector { color:#177c57; }
+.gnw-list-industry { color:#285fbb; }
+.dark .gnw-list-sector { color:#6cc5a0; }
+.dark .gnw-list-industry { color:#80a9ef; }
+.gnw-list-mark { display:inline-flex; width:40px; min-width:40px; max-width:40px; height:18px; align-items:center; justify-content:center; vertical-align:middle; box-sizing:border-box; padding:0 2px; margin-inline-end:4px; border-radius:2px; color:#fff; font-size:10px; font-weight:700; line-height:1; white-space:nowrap; }
 .gnw-selectable-row { display:flex; align-items:stretch; min-width:0; width:100%; background:var(--gtp-surface); }
 .gnw-selectable-row .gnw-item { flex:1 1 auto; width:auto; min-width:0; padding-inline-end:6px; }
 .gnw-select-article { flex:0 0 26px; border:0; background:transparent; color:var(--gtp-muted); font-size:15px; cursor:pointer; }
