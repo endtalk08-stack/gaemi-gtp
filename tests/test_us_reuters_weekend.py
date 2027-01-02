@@ -306,3 +306,26 @@ class ReutersWeekendTest(unittest.TestCase):
         self.assertEqual(items[0]["title"],out["title"])
         self.assertEqual(items[0]["body"],out["lines"][0])
         self.assertFalse(r.valid({**out,"main_category":"종목","category":"제품"}))
+
+    def test_simple_keyword_prompt_and_fallback_only_fill_missing_metadata(self):
+        from unittest.mock import patch
+        from io import BytesIO
+        self.assertTrue(r.PROMPT.endswith("키워드는 기사의 핵심 사건을 3~6어절 내외의 자연스러운 한국어 문구 하나로 작성한다."))
+        self.assertNotIn("부수 수치",r.PROMPT)
+        now=max(time.time(),r.RESUME_AFTER+1);db=p.connect_db(":memory:");quota=p.connect_db(":memory:")
+        title="미국·이스라엘 이란 공습 재개"
+        inp={"headline":title,"body":"실제 원문 내용.","tickers":[]}
+        out={"id":1,"title":title,"lines":["검증된 시장 기사 본문."],"publish":True,"main_category":"시장","category":"국제","keyword":""}
+        db.execute("INSERT INTO news(id,title,created,status,input,result,analyzed_at,source_url) VALUES(?,?,?,?,?,?,?,?)",("market",title,now,"private_ready",json.dumps(inp),json.dumps(out),now,"https://kr.tradingview.com/news/example/market"));db.commit()
+        reply={"choices":[{"finish_reason":"stop","message":{"content":json.dumps({"keyword":"이란 공습 재개"})}}],"usage":{"total_tokens":100}}
+        def fake(req,timeout):
+            payload=json.loads(req.data)
+            self.assertEqual(payload["messages"][0]["content"],r.KEYWORD_PROMPT)
+            return BytesIO(json.dumps(reply).encode())
+        with patch.object(r.urllib.request,"urlopen",side_effect=fake) as call:
+            self.assertTrue(r.fill_missing_market_keyword(db,quota,"test",now,{}))
+            self.assertFalse(r.fill_missing_market_keyword(db,quota,"test",now+61,{}))
+            self.assertEqual(call.call_count,1)
+        result=json.loads(db.execute("SELECT result FROM news WHERE id='market'").fetchone()[0])
+        self.assertEqual(result,{**out,"keyword":"이란 공습 재개"})
+        self.assertEqual(r.feed(db,now)["items"][0]["keyword"],"이란 공습 재개")
