@@ -2290,15 +2290,6 @@ def main():
                 print("[bitcoin-own-news] " + json.dumps(btc_news, ensure_ascii=False), flush=True)
         except Exception as exc:
             print("[bitcoin-own-news] failed=" + type(exc).__name__, flush=True)
-    # Whole-provider BeInCrypto Korean market/sector/stock news, with the existing shared quota.
-    if os.environ.get("GROQ_API_KEY"):
-        try:
-            from backend.us_beincrypto_ko import run as run_beincrypto_news
-            bic_news=run_beincrypto_news()
-            if bic_news.get("status")!="not_due":
-                print("[beincrypto-ko] "+json.dumps(bic_news,ensure_ascii=False),flush=True)
-        except Exception as exc:
-            print("[beincrypto-ko] failed="+type(exc).__name__,flush=True)
     # Hourly sector news (backend/us_sector_news.py) is switched off for now (2026-12-15):
     # no new 업종 articles or sector keywords. The module stays so it can be turned back on.
     return status
