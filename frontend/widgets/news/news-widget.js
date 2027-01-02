@@ -690,12 +690,13 @@
   function listMark(identity) {
     const mark=identity.mark;
     if(!mark?.label)return '';
-    const logo=identity.kind==='stock'?window.GaemiGTPStockMarks?.[mark.label]:null;
     const safeColor=/^#[a-f0-9]{6}$/i.test(mark.color||'')?mark.color:'#475569';
-    const shape=logo&&typeof logo.path==='string'&&/^[a-f0-9]{6}$/i.test(logo.color||'');
-    return shape
-      ? `<span class="gnw-list-mark gnw-list-mark--logo" aria-label="${escape(mark.label)}"><svg viewBox="${escape(logo.viewBox||'0 0 24 24')}" aria-hidden="true"><path d="${escape(logo.path)}" fill="#${escape(logo.color)}"></path></svg></span>`
-      : `<span class="gnw-list-mark" aria-label="${escape(mark.label)}" style="background-color:${safeColor};font-size:${Math.max(6,Math.min(10,32/String(mark.label).length+1))}px">${escape(mark.label)}</span>`;
+    const label=String(mark.label);
+    const description=identity.name&&identity.name!==label?label+' '+identity.name:label;
+    // Text ticker only. Every badge uses the same rectangle, including when the
+    // company has a registered SVG logo. No verified ticker means no badge.
+    const size=label.length<=4?10:label.length<=6?9:Math.min(8,46/label.length);
+    return `<span class="gnw-list-mark" title="${escape(description)}" aria-label="${escape(description)}" style="background-color:${safeColor};font-size:${size}px">${escape(label)}</span>`;
   }
   const selectionAvailable=()=> (IS_EDITORIAL||IS_BROADCAST_PAGE) && broadcast.mode==='repeat';
   function renderListItem(item) {
@@ -712,7 +713,6 @@
         ${time?`<time class="gnw-list-time">${escape(time)}</time>`:''}
         ${category?` <span class="gnw-list-category">${escape(category==='속보'?'외신':category)}</span>`:''}
         ${listMark(identity)}
-        ${identity.name?` <span class="gnw-list-subject">${escape(identity.name)}</span>`:''}
         <span class="gnw-title">${escape(title)}</span>
         ${labels('sector').map(label=>` <span class="gnw-list-sector">${escape(label)}</span>`).join('')}
         ${labels('industry').map(label=>` <span class="gnw-list-industry">${escape(label)}</span>`).join('')}
