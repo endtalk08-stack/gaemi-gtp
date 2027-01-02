@@ -89,15 +89,6 @@ def session_now(now):
 
 # ---------- Korean text ----------
 
-def _strike(value):
-    return ("%.3f" % value).rstrip("0").rstrip(".")
-
-
-def _month_day(day, base_year=None):
-    text = "%d월 %d일" % (day.month, day.day)
-    return text if base_year == day.year else "%d년 %s" % (day.year, text)
-
-
 def amount_text(usd):
     """159,350,000 -> '약 1억 5,900만 달러'; 59,000,000 -> '약 5,900만 달러'; 3,400,000 -> '약 340만 달러'."""
     unit = 1_000_000 if usd >= 10_000_000 else 100_000
@@ -116,18 +107,17 @@ def build_row(hit, session, now):
     name = name_for(hit["symbol"], hit["symbol"])
     right = "콜옵션" if hit["right"] == "C" else "풋옵션"
     multiple = int(round(hit["volume"] / hit["open_interest"]))
-    expiry = dt.date.fromisoformat(hit["expiry"])
-    title = (f"{name} {_month_day(expiry, session.year)} 만기, "
-             f"행사가 {_strike(hit['strike'])}달러 {right}이 {hit['volume']:,}계약 거래됐다. "
-             f"거래 전 미결제약정 {hit['open_interest']:,}계약의 약 {multiple}배이며, "
-             f"지금까지 거래 금액은 {amount_text(hit['amount_usd'])}다.")
+    # One short sentence to be heard on air: stock, call/put and how many times the contracts that
+    # were open before today (open interest) traded. Strike, expiry, contract count and amount stay in
+    # "option" below. The on-air caption is the stock name + keyword, so the keyword carries the multiple.
+    title = f"{name} {right}이 쌓여 있던 물량의 {multiple}배 거래됐다."
     return {
         "id": hashlib.sha1(("optionflow:%s:%s" % (session.isoformat(), hit["contract"])).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": CATEGORY, "title": title,
         "summary": "", "url": "", "published_at": now.isoformat(),
         "data_source": "Alpaca", "article_format": ARTICLE_FORMAT,
         "tickers": [hit["symbol"]], "issues": ["%s 미결제약정 약 %d배 거래" % (right, multiple)],
-        "markets": [], "keyword": right + " 대량 거래",
+        "markets": [], "keyword": "%s %d배 거래" % (right, multiple),
         "option": {"trade_date": session.isoformat(), "contract": hit["contract"], "expiry": hit["expiry"],
                    "strike": hit["strike"], "right": hit["right"], "volume": hit["volume"],
                    "open_interest": hit["open_interest"], "open_interest_date": hit["open_interest_date"],
