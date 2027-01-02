@@ -24,18 +24,34 @@ export function parseCurve(csv) {
 async function year(y) {
   const url = SOURCE + y + '/all?type=daily_treasury_yield_curve&field_tdr_date_value=' + y + '&_format=csv';
   const response = await fetch(url, {
-    headers: { 'User-Agent': 'gaemiGTP/1.0' }, cf: { cacheTtl: 1800, cacheEverything: true }
+    headers: { 'User-Agent': 'gaemiGTP/1.0' }, signal: AbortSignal.timeout(5000), cf: { cacheTtl: 1800, cacheEverything: true }
   });
   if (!response.ok) throw new Error('treasury_http_' + response.status);
   return parseCurve(await response.text());
 }
 
+// The new year's CSV may be empty or time out before its first trading day.
+// Fetch the two relevant years concurrently during the carry-over period,
+// so a new-year outage cannot hide the previous trading day's official yield.
+export async function loadCurve(now = new Date(), fetchYear = year) {
+  const current = now.getUTCFullYear();
+  let rows;
+  if (now.getUTCMonth() < 2) {
+    const [recent, previous] = await Promise.all([
+      fetchYear(current).catch(() => []),
+      fetchYear(current - 1).catch(() => [])
+    ]);
+    rows = recent.length >= KEEP ? recent : [...previous, ...recent];
+  } else {
+    rows = await fetchYear(current);
+    if (rows.length < KEEP) rows = [...(await fetchYear(current - 1).catch(() => [])), ...rows];
+  }
+  return rows.slice(-KEEP);
+}
+
 export async function onRequestGet() {
   try {
-    const now = new Date().getUTCFullYear();
-    let rows = await year(now);
-    if (rows.length < KEEP) rows = [...(await year(now - 1).catch(() => [])), ...rows];
-    rows = rows.slice(-KEEP);
+    const rows = await loadCurve();
     if (rows.length < 2) throw new Error('treasury_empty');
     return Response.json({ ok: true, source: 'U.S. Treasury', rows },
       { headers: { 'Cache-Control': 'public, max-age=600, s-maxage=600' } });
