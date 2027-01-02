@@ -875,7 +875,11 @@ test('native Bitget and market widgets remain available without external Trading
   const dom=new JSDOM(readFileSync('frontend/index.html','utf8'),{url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window;t.after(()=>dom.window.close());w.setInterval=()=>0;w.fetch=async()=>({ok:false});
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
-  for(const path of ['frontend/widgets/catalog/catalog.js','frontend/shell/center-chat/widget-dock/widget-dock.js','frontend/widgets/perpetual-quotes/perpetual-quotes.js'])w.eval(readFileSync(path,'utf8'));
+  const perpScript=w.document.querySelector('script[src*="perpetual-quotes.js"]');
+  assert.ok(perpScript,'broadcast entry page loads the actual native chart script');
+  const pathFromEntry=new URL(perpScript.src).pathname;
+  assert.equal(pathFromEntry,'/widgets/perpetual-quotes/perpetual-quotes.js','chart script URL must not be corrupted by unrelated cache versions');
+  for(const path of ['frontend/widgets/catalog/catalog.js','frontend/shell/center-chat/widget-dock/widget-dock.js','frontend'+pathFromEntry])w.eval(readFileSync(path,'utf8'));
   const dock=w.GaemiGTPWidgetDock;dock.initialize();
   for(const id of ['nasdaq-cfd-chart','skhynix-chart','us-10y','sox','qqq'])assert.equal(dock.add(id),true,id);
   const card=w.document.querySelector('[data-central-widget-id="nasdaq-cfd-chart"]');
