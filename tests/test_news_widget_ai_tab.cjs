@@ -2849,18 +2849,26 @@ test('selected repeat reads only exact chosen articles in click order, ignoring 
  const alpha=make('chosen-a','선택한 첫 기사',1000),beta=make('unchosen','선택하지 않은 기사',2000),gamma=make('chosen-c','선택한 둘째 기사',3000);
  let source=[alpha,beta,gamma];w.GaemiGTPUsNewsAi.newsItems=()=>[];w.GaemiGTPUsMacroNews.newsItems=()=>source;
  w.GaemiGTPNewsWidget.setItems([]);
- const choice=id=>[...root.querySelectorAll('[data-gnw-select]')].find(b=>JSON.parse(b.dataset.gnwSelect)[0]===id);
- const toggle=id=>choice(id).click();
- toggle('chosen-a');toggle('unchosen');toggle('chosen-c');
- assert.equal(choice('chosen-a').textContent,'1');assert.equal(choice('unchosen').textContent,'2');assert.equal(choice('chosen-c').textContent,'3');
- toggle('unchosen');assert.equal(choice('chosen-c').textContent,'2');
- toggle('chosen-a');assert.equal(choice('chosen-c').textContent,'1');
- toggle('chosen-a');assert.equal(choice('chosen-a').textContent,'2');
+ const open=id=>root.querySelector('[data-gnw-open="'+id+'"]').click();
+ const back=()=>root.querySelector('[data-gnw-back]').click();
+ const choice=()=>root.querySelector('[data-gnw-select]');
+ const next=()=>root.querySelector('[data-gnw-next]');
+ const toggle=id=>{open(id);choice().click();back();};
+ assert.equal(root.querySelectorAll('[data-gnw-select]').length,0);
+ open('chosen-a');choice().click();assert.equal(choice().textContent,'1');
+ next().click();assert.equal(JSON.parse(choice().dataset.gnwSelect)[0],'unchosen');
+ choice().click();assert.equal(choice().textContent,'2');
+ next().click();assert.equal(JSON.parse(choice().dataset.gnwSelect)[0],'chosen-c');
+ choice().click();assert.equal(choice().textContent,'3');assert.equal(next().disabled,true);
+ back();toggle('unchosen');toggle('chosen-a');
+ open('chosen-c');assert.equal(choice().textContent,'1');back();
+ toggle('chosen-a');open('chosen-a');assert.equal(choice().textContent,'2');back();
  // Changing tabs must not reset the selection order.
  root.querySelector('[data-gnw-cat="시장"]').click();root.querySelector('[data-gnw-cat="전체"]').click();
- assert.equal(choice('chosen-c').textContent,'1');assert.equal(choice('chosen-a').textContent,'2');
+ open('chosen-c');assert.equal(choice().textContent,'1');back();
+ open('chosen-a');assert.equal(choice().textContent,'2');back();
  assert.match(root.querySelector('.gnw-replay-selection').textContent,/선택 2건/);
- assert.equal(root.querySelectorAll('[data-gnw-select][aria-pressed="true"]').length,2);
+ assert.equal(root.querySelectorAll('[data-gnw-select]').length,0);
  const calls=[],old=w.fetch;let endFirst;
  w.fetch=async(url,options={})=>{
    if(url==='http://127.0.0.1:7788/v1/health')return {ok:true,json:async()=>({status:'ok'})};
@@ -2963,4 +2971,31 @@ test('news list shows uniform text tickers, not company logos or separate names,
  assert.match(read('frontend/widgets/news/news-widget.css'),/\.gnw-list-mark \{[^}]*width:40px; min-width:40px; max-width:40px; height:18px/);
  const css=read('frontend/widgets/news/news-widget.css');
  for(const rule of ['.gnw-list-sector { color:#177c57; }','.gnw-list-industry { color:#285fbb; }','.dark .gnw-list-sector { color:#6cc5a0; }','.dark .gnw-list-industry { color:#80a9ef; }'])assert.ok(css.includes(rule));
+});
+
+
+test('detail next arrow follows the opened filtered list, and public readers have no selection checkbox',async t=>{
+ const {root,w}=await widget(t);
+ const now=Date.now();
+ w.GaemiGTPUsMacroNews.newsItems=()=>[];
+ w.GaemiGTPUsNewsAi.newsItems=()=>[];
+ w.GaemiGTPNewsWidget.setItems([
+ {id:'p1',source:'개미지티피',category:'제품',title:'첫 제품 기사',published_at:new Date(now-1000).toISOString()},
+ {id:'skip',source:'개미지티피',category:'계약',title:'다른 분류 기사',published_at:new Date(now-2000).toISOString()},
+ {id:'p2',source:'개미지티피',category:'제품',title:'두번째 제품 기사',published_at:new Date(now-3000).toISOString()}
+ ]);
+ root.querySelector('[data-gnw-cat="종목"]').click();
+ root.querySelector('[data-gnw-sub="제품"]').click();
+ root.querySelector('[data-gnw-open="p1"]').click();
+ assert.equal(root.querySelector('[data-gnw-select]'),null);
+ assert.equal(root.querySelector('[data-gnw-next]').disabled,false);
+ root.querySelector('[data-gnw-next]').click();
+ assert.equal(root.querySelector('.gnw-detail-title').textContent,'두번째 제품 기사');
+ assert.equal(root.querySelector('[data-gnw-next]').disabled,true);
+ root.querySelector('[data-gnw-back]').click();
+ assert.deepEqual([...root.querySelectorAll('[data-gnw-open]')].map(x=>x.dataset.gnwOpen),['p1','p2']);
+ const css=read('frontend/widgets/news/news-widget.css');
+ assert.match(css,/\.gnw-list-heading[^}]*text-align:justify; text-align-last:left/);
+ assert.match(css,/\.gnw-list-heading \.gnw-title \{ font-size:21px; line-height:24px;/);
+ assert.match(css,/\.gnw-detail-nav \{ display:grid; grid-template-columns:32px minmax\(0,1fr\) 32px/);
 });

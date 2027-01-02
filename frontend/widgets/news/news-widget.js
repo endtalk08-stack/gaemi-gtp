@@ -82,7 +82,7 @@
   let taxonomySelection = '';
   const replaySelection = new Map();
   const replayRef = item => JSON.stringify([String(item?.id||''),String(item?.published_at||'')]);
-  let detailId = null;
+  let detailId = null,detailRef=null,detailTrail=[];
   let visible = Number.MAX_SAFE_INTEGER;
   const escape = value => String(value == null ? '' : value)
     .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -163,7 +163,7 @@
       });
     });
   }
-  const deskStory = () => detailId === null ? (allRows()[0] || null) : allRows().find(item => String(item.id) === String(detailId));
+  const deskStory = () => detailId === null ? (allRows()[0] || null) : detailArticle();
   function broadcastIconMarkup() {
     return isPlayActive()
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"></rect></svg>'
@@ -266,6 +266,8 @@
       button.innerHTML = broadcastIconMarkup();
     }
     root?.querySelectorAll('[data-gnw-select],[data-gnw-clear-selection]').forEach(button=>{button.disabled=locked;});
+    const detailChoice=root?.querySelector('[data-gnw-select]');
+    if(detailChoice)detailChoice.hidden=!selectionAvailable();
     const singleButton = root?.querySelector('[data-gnw-editor-single]');
     if (singleButton && IS_EDITORIAL) {
       const selected = deskStory();
@@ -707,8 +709,8 @@
     // Only article-analysis labels from the canonical projection; inferred
     // company classifications must never appear as the article's subject.
     const labels=kind=>item.related_classifications?articleTaxonomyLabels(item,kind):[];
-    const ref=replayRef(item),order=[...replaySelection.keys()].indexOf(ref)+1,checked=order>0;
-    const row=`<button type="button" class="gnw-item${item.ai?' gnw-ai-item':''}" data-gnw-open="${escape(item.id)}">
+    const ref=replayRef(item);
+    const row=`<button type="button" class="gnw-item${item.ai?' gnw-ai-item':''}" data-gnw-open="${escape(item.id)}" data-gnw-ref="${escape(ref)}">
       <div class="gnw-list-row"><div class="gnw-list-heading">
         ${time?`<time class="gnw-list-time">${escape(time)}</time>`:''}
         ${category?` <span class="gnw-list-category">${escape(category==='속보'?'외신':category)}</span>`:''}
@@ -717,8 +719,7 @@
         ${labels('sector').map(label=>` <span class="gnw-list-sector">${escape(label)}</span>`).join('')}
         ${labels('industry').map(label=>` <span class="gnw-list-industry">${escape(label)}</span>`).join('')}
       </div></div></button>`;
-    if(!selectionAvailable()||!item.id||!Number.isFinite(Date.parse(item.published_at)))return row;
-    return `<div class="gnw-selectable-row${checked?' is-selected':''}">${row}<button type="button" data-gnw-select="${escape(ref)}" class="gnw-select-article" aria-label="${checked?'재방송 '+order+'번 선택 해제':'재방송 기사 선택'}" aria-pressed="${checked}" ${broadcast.running?'disabled':''}>${checked?order:'□'}</button></div>`;
+    return row;
   }
   // ---- 분석 tab: 개미지티피 articles on the daily US TOP20, shown like any news ----
   const ai = () => window.GaemiGTPUsNewsAi;
@@ -2324,12 +2325,37 @@
       }).catch(()=>{}).finally(()=>{relatedRankingPending=null;});
   }
 
+  function detailArticle() {
+    const rows=[...currentItems(),...(ai()?.newsItems()||[])];
+    return detailRef ? rows.find(item=>replayRef(item)===detailRef) : rows.find(item=>String(item.id)===String(detailId));
+  }
+  function nextDetailArticle() {
+    const index=detailTrail.indexOf(detailRef);
+    if(index<0)return null;
+    const available=new Map([...currentItems(),...(ai()?.newsItems()||[])].map(item=>[replayRef(item),item]));
+    for(let i=index+1;i<detailTrail.length;i++)if(available.has(detailTrail[i]))return available.get(detailTrail[i]);
+    return null;
+  }
+  function closeDetail() { detailId=null;detailRef=null;detailTrail=[]; }
+  function replayOrder(ref){return [...replaySelection.keys()].indexOf(ref)+1;}
+  function updateDetailChoice(button){
+    const order=replayOrder(button.dataset.gnwSelect);
+    button.textContent=order||'□';
+    button.classList.toggle('is-selected',order>0);
+    button.setAttribute('aria-pressed',String(order>0));
+    button.setAttribute('aria-label',order?'재방송 '+order+'번 선택 해제':'재방송 기사 선택');
+  }
+  function detailReplayMarkup(item){
+    const time=Date.parse(item.published_at),now=Date.now();
+    if(!(IS_EDITORIAL||IS_BROADCAST_PAGE)||!item.id||!Number.isFinite(time)||time>now||now-time>=BROADCAST_REPEAT_WINDOW_MS)return '';
+    const ref=replayRef(item),order=replayOrder(ref);
+    return `<button type="button" data-gnw-select="${escape(ref)}" class="gnw-detail-choice${order?' is-selected':''}" aria-label="${order?'재방송 '+order+'번 선택 해제':'재방송 기사 선택'}" aria-pressed="${order>0}" ${selectionAvailable()?'':'hidden'} ${broadcast.running||broadcast.previewing?'disabled':''}>${order||'□'}</button>`;
+  }
   function renderDetail(host) {
-    // 분석 articles use the same detail view as every other news item.
-    const item=String(detailId).startsWith('ai:')
-      ? (ai()?.newsItems() || []).find(x=>x.id===detailId)
-      : currentItems().find(x=>x.id===detailId);
-    if(!item){detailId=null;renderList(host);return;}
+    // The next arrow follows the exact filtered list as it was opened.
+    const item=detailArticle();
+    if(!item){closeDetail();renderList(host);return;}
+    const next=nextDetailArticle();
     deskControl?.selectForShorts?.(item,editorialShortMetadata(item));
     const chips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(x)}</span>`).join('') : '';
     const issueChips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(item.source === '개미지티피' ? indicatorIssueText(item, x) : x)}</span>`).join('') : '';
@@ -2365,11 +2391,17 @@
     const detailCopy = marketDisplayCopy(item, isAiNews ? reutersWidgetParagraphs(item, item.body || item.summary || item.title) : item.title);
     host.innerHTML=`
       <div class="gnw-detail-toolbar">
-        <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
-        ${deskControl ? '<button type="button" class="gtp-editor-widget-action" data-gnw-editor-single aria-pressed="false">▶ 이 기사 읽기</button>' : ''}
-        ${deskControl?.selectForShorts ? '<button type="button" class="gtp-editor-widget-action" data-gnw-shorts>쇼츠로 보기</button>' : ''}
-        ${deskControl?.canEdit?.(item) ? '<button type="button" class="gtp-editor-widget-action" data-gnw-editor-edit>기사 수정</button>' : ''}
-        ${bodyBroadcastSettingsMarkup()}
+        <div class="gnw-detail-nav">
+          <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
+          ${detailReplayMarkup(item)}
+          <button type="button" class="gnw-next" data-gnw-next aria-label="다음 기사" title="다음 기사" ${next?'':'disabled'}>→</button>
+        </div>
+        ${deskControl || bodyBroadcastSettingsMarkup() ? `<div class="gnw-detail-actions">
+          ${deskControl ? '<button type="button" class="gtp-editor-widget-action" data-gnw-editor-single aria-pressed="false">▶ 이 기사 읽기</button>' : ''}
+          ${deskControl?.selectForShorts ? '<button type="button" class="gtp-editor-widget-action" data-gnw-shorts>쇼츠로 보기</button>' : ''}
+          ${deskControl?.canEdit?.(item) ? '<button type="button" class="gtp-editor-widget-action" data-gnw-editor-edit>기사 수정</button>' : ''}
+          ${bodyBroadcastSettingsMarkup()}
+        </div>` : ''}
       </div>
       <div class="gnw-detail-card">
         ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}${marketParagraphClass(item, detailCopy)}${isKrPopularArticle(item) ? ' gnw-kr-popular-paragraphs' : ''}">${escape(detailCopy)}</h3>`}
@@ -2409,7 +2441,7 @@
   });
   function setItems(raw) {
     items=(Array.isArray(raw)?raw:[]).map(normalize).filter(Boolean).sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0));
-    detailId=null;selected='전체';sub='';taxonomySelection='';query='';visible=Number.MAX_SAFE_INTEGER;render();scanIncomingNews();
+    closeDetail();selected='전체';sub='';taxonomySelection='';query='';visible=Number.MAX_SAFE_INTEGER;render();scanIncomingNews();
     window.GaemiGTPNewsData?.notify?.();
   }
   document.addEventListener('click',e=>{
@@ -2456,7 +2488,7 @@
       } else if (broadcast.running) {
         stopBroadcast();
         if (deskControl) notifyDeskAudio('stopped');
-      } else if (deskControl && (detailId !== null || broadcast.mode === 'single')) {
+      } else if (deskControl && (detailId !== null || broadcast.mode === 'single') && !(broadcast.mode==='repeat'&&replaySelection.size)) {
         const item=deskStory();
         if (!item) deskControl.onPlayback?.('no_story');
         else void startBroadcast({story:{id:String(item.id),published_at:String(item.published_at || '')}});
@@ -2490,11 +2522,15 @@
     }
     const choice=e.target.closest('[data-gnw-select]');
     if(choice){
-      if(!broadcast.running&&selectionAvailable()){
+      if(!broadcast.running&&!broadcast.previewing&&selectionAvailable()&&detailId!==null){
         const ref=choice.dataset.gnwSelect;
         if(replaySelection.has(ref))replaySelection.delete(ref);
-        else if(allBroadcastRows().some(item=>replayRef(item)===ref))replaySelection.set(ref,true);
-        render();
+        else {
+          const candidate=allBroadcastRows().find(item=>replayRef(item)===ref);
+          const now=Date.now();
+          if(candidate&&stamp(candidate)<=now&&now-stamp(candidate)<BROADCAST_REPEAT_WINDOW_MS)replaySelection.set(ref,true);
+        }
+        updateDetailChoice(choice);
       }
       return;
     }
@@ -2513,8 +2549,18 @@
     const subBtn=e.target.closest('[data-gnw-sub]');
     if(subBtn){broadcast.settingsOpen=false;sub=sub===subBtn.dataset.gnwSub?'':subBtn.dataset.gnwSub;visible=Number.MAX_SAFE_INTEGER;render();return;}
     const open=e.target.closest('[data-gnw-open]');
-    if(open){broadcast.settingsOpen=false;detailId=open.dataset.gnwOpen;render();return;}
-    if(e.target.closest('[data-gnw-back]')){broadcast.settingsOpen=false;detailId=null;render();return;}
+    if(open){
+      broadcast.settingsOpen=false;
+      detailId=open.dataset.gnwOpen;detailRef=open.dataset.gnwRef||null;
+      detailTrail=[...new Set(allRows().slice(0,visible).map(replayRef))];
+      render();return;
+    }
+    if(e.target.closest('[data-gnw-next]')){
+      const next=nextDetailArticle();
+      if(next){broadcast.settingsOpen=false;detailId=String(next.id);detailRef=replayRef(next);render();}
+      return;
+    }
+    if(e.target.closest('[data-gnw-back]')){broadcast.settingsOpen=false;closeDetail();render();return;}
   });
   document.addEventListener('change', e => {
     const host = e.target.closest('[data-central-widget-id="news-feed"]');
