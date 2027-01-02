@@ -2841,7 +2841,7 @@ test('broadcast US popularity uses verified 1–20 rank, exact own tags and arti
  const dom=new JSDOM('<aside id="rightPanel"><div id="rightPanelContent"><div data-kr-popular-target></div></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';w.localStorage.setItem('gaemiGTP_broadcast_popular_market_v1','us');
  w.HTMLElement.prototype.getClientRects=()=>[{}];Object.defineProperty(w,'innerHeight',{value:1080,writable:true});
- let panelHeight=550,direction='up',tick,calls=0,animations=0;
+ let panelHeight=550,direction='up',tick,calls=0,animations=0;const motion=[];
  const rect=(height,top=0)=>({x:0,y:top,top,left:0,bottom:top+height,right:460,width:460,height});
  w.HTMLElement.prototype.getBoundingClientRect=function(){
   if(this.id==='rightPanelContent'||this.id==='rightPanel')return rect(panelHeight);
@@ -2850,7 +2850,7 @@ test('broadcast US popularity uses verified 1–20 rank, exact own tags and arti
   if(this.classList.contains('market-stock-row'))return rect(49,380+[...this.parentElement.children].indexOf(this)*53);
   return rect(0);
  };
- w.HTMLElement.prototype.animate=()=>{animations++;return {cancel(){}}};
+ w.HTMLElement.prototype.animate=function(frames,options){animations++;motion.push({rank:Number(this.dataset.popularRank),frames,delay:options.delay});return {cancel(){}}};
  w.GaemiGTPBroadcastSideRoll={subscribe:fn=>{tick=fn;return ()=>{}},animate(){}};
  w.GaemiGTPRisingSectorWidget={currentDirection:()=>direction};
  const now=Date.now(),items=Array.from({length:20},(_,i)=>({rank:i+1,name:'회사'+i,symbol:'FIX'+i,change_pct:i===0?2.25:-1.5,sector:'금융',themes:['주요 은행']}));
@@ -2891,6 +2891,9 @@ test('broadcast US popularity uses verified 1–20 rank, exact own tags and arti
  assert.match(css,/kr-popular--us-popular-rank #krPopularRows\{\s*gap:8px;padding:8px 12px 8px;align-content:start;min-height:0/);
  tick('in');tick('in');assert.deepEqual(ranks(),Array.from({length:10},(_,i)=>i+1));assert.equal(animations,0);
  direction='down';w.dispatchEvent(new w.CustomEvent('gaemi:industry-rank-direction',{detail:{direction}}));assert.deepEqual(ranks(),Array.from({length:10},(_,i)=>i+11));assert.equal(animations,10);
+ assert.deepEqual(motion.map(x=>x.rank),Array.from({length:10},(_,i)=>i+11));
+ assert.deepEqual(motion.map(x=>x.delay),Array.from({length:10},(_,i)=>(9-i)*35));
+ assert.ok(motion.every(x=>x.frames[0].transform==='translateY(30px)'&&x.frames[1].transform==='translateY(0)'));
  tick('in');tick('in');assert.equal(animations,10);assert.equal(calls,1);
  direction='up';tick('in');assert.deepEqual(ranks(),Array.from({length:10},(_,i)=>i+1));assert.equal(animations,20);
  articles.unshift({...articles[0],id:'new',title:'새 관련 기사',published_at:new Date(now).toISOString()});w.GaemiGTPNewsData.notify();

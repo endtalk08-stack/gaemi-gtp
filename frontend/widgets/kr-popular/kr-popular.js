@@ -353,7 +353,7 @@
     }
     const keep=new Set(ordered);for(const node of Array.from(out.children))if(!keep.has(node))node.remove();
     for(const [i,row] of ordered.entries())if(out.children[i]!==row)out.insertBefore(row,out.children[i]||null);
-    if(animatePage&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)ordered.forEach((row,i)=>row.animate?.([{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'translateY(0)'}],{duration:650,delay:35*i,easing:'cubic-bezier(.2,.75,.25,1)'}));
+    if(animatePage&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)ordered.forEach((row,i)=>row.animate?.([{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'translateY(0)'}],{duration:650,delay:35*(ordered.length-1-i),easing:'cubic-bezier(.2,.75,.25,1)'}));
     message.textContent=preview&&selected==='kr'?'예시 데이터':rows.length?'':error?'순위 데이터 없음':'순위 불러오는 중…';message.hidden=collapsed||!message.textContent;
     if(!snapshot&&!collapsed)fitUsNewsSpacing(host);
   }
