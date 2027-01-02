@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/verify_article_source_registered_20270102.py","request_id":"verify_article_source_registered_20270102_0910","timeout":45}
+{"operation":"restart","unit":"gaemigtp-alpaca-private.service"}
