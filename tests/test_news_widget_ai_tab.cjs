@@ -2898,11 +2898,11 @@ test('news widget flows unchanged headline and canonical article labels after ti
  const row={id:'ordered-row',source:'개미지티피',category:'계약',title,stock_name:'엔비디아',tickers:['NVDA'],published_at:'2027-01-02T00:11:00Z',related_classifications:{sectors:['정보기술'],industries:['반도체']},stock_classifications:[{symbol:'NVDA',sector:'금융',industry:'틀린 소속'}]};
  w.GaemiGTPNewsWidget.setItems([row,{id:'no-time',source:'개미지티피',category:'경제',title:'시장 일반 소식'}]);
  const heading=root.querySelector('[data-gnw-open="ordered-row"] .gnw-list-heading');
- assert.deepEqual([...heading.children].map(x=>x.className),['gnw-list-time','gnw-list-category','gnw-list-mark','gnw-title','gnw-list-sector','gnw-list-industry']);
+ assert.deepEqual([...heading.children].map(x=>x.className),['gnw-list-time','gnw-list-category','gnw-list-identity','gnw-title','gnw-list-sector','gnw-list-industry']);
  assert.equal(heading.querySelector('.gnw-list-time').textContent,'09:11');
  assert.equal(heading.querySelector('.gnw-list-category').textContent,'계약');
  assert.equal(heading.querySelector('.gnw-list-mark').textContent,'NVDA');
- assert.equal(heading.querySelector('.gnw-list-subject'),null);
+ assert.equal(heading.querySelector('.gnw-list-subject').textContent,'엔비디아');
  assert.equal(heading.querySelector('.gnw-list-mark').title,'NVDA 엔비디아');
  assert.equal(heading.querySelector('.gnw-title').textContent,title);
  assert.equal(heading.querySelector('.gnw-list-sector').textContent,'정보기술');
@@ -2947,7 +2947,7 @@ test('empty market directions and future saved middle labels remain selectable w
 });
 
 
-test('news list shows uniform text tickers, not company logos or separate names, and omits unknown marks',async t=>{
+test('news list shows round local marks and names, and omits unknown marks',async t=>{
  const {root,w}=await widget(t);
  w.eval(read('frontend/js/ticker-marks.js'));
  w.eval(read('frontend/shell/left-market-sidebar/stock-marks.js'));
@@ -2961,15 +2961,17 @@ test('news list shows uniform text tickers, not company logos or separate names,
  ];
  w.GaemiGTPNewsWidget.setItems(items);
  const row=id=>root.querySelector('[data-gnw-open="'+id+'"]');
- for(const [id,ticker] of [['logo','NVDA'],['kr','005930'],['amazon','AMZN']]){
-  assert.equal(row(id).querySelector('.gnw-list-mark').textContent,ticker);
-  assert.equal(row(id).querySelector('.gnw-list-mark svg'),null);
-  assert.equal(row(id).querySelector('.gnw-list-subject'),null);
+ for(const [id,ticker,name] of [['logo','NVDA','엔비디아'],['kr','005930','삼성전자'],['amazon','AMZN','아마존']]){
+  const mark=row(id).querySelector('.gnw-list-mark');
+  assert.ok(mark.title.startsWith(ticker));
+  assert.equal(row(id).querySelector('.gnw-list-subject').textContent,name);
+  assert.equal(Boolean(mark.querySelector('svg')),Boolean(w.GaemiGTPStockMarks[ticker]));
+  if(!w.GaemiGTPStockMarks[ticker])assert.equal(mark.textContent,ticker);
  }
  assert.equal(row('amazon').querySelector('.gnw-title').textContent,items[2].title);
  assert.equal(row('unknown').querySelector('.gnw-list-mark'),null);
  assert.equal(row('ambiguous').querySelector('.gnw-list-mark'),null);
- assert.match(read('frontend/widgets/news/news-widget.css'),/\.gnw-list-mark \{[^}]*width:40px; min-width:40px; max-width:40px; height:18px/);
+ assert.match(read('frontend/widgets/news/news-widget.css'),/\.gnw-list-mark \{[^}]*width:24px; min-width:24px; height:24px; border-radius:50%/);
  const css=read('frontend/widgets/news/news-widget.css');
  for(const rule of ['.gnw-list-sector { color:#177c57; }','.gnw-list-industry { color:#285fbb; }','.dark .gnw-list-sector { color:#6cc5a0; }','.dark .gnw-list-industry { color:#80a9ef; }'])assert.ok(css.includes(rule));
 });
@@ -2999,4 +3001,18 @@ test('detail next arrow follows the opened filtered list, and public readers hav
  assert.match(css,/\.gnw-list-heading[^}]*text-align:justify; text-align-last:left/);
  assert.match(css,/\.gnw-list-heading \.gnw-title \{ font-size:21px; line-height:24px;/);
  assert.match(css,/\.gnw-detail-nav \{ display:grid; grid-template-columns:32px minmax\(0,1fr\) 32px/);
+});
+
+
+test('shared latest card identity is reused without altering the news widget title or labels',async t=>{
+ const {root,w}=await widget(t);
+ w.eval(read('frontend/js/ticker-marks.js'));
+ const now=new Date().toISOString();
+ w.GaemiGTPNewsData={getLatestBroadcastNews:()=>({items:[{id:'shared',kind:'market',mark:w.GaemiGTPTickerMarks.market('WTI'),name:'국제유가'}]})};
+ w.GaemiGTPNewsWidget.setItems([{id:'shared',source:'FinancialJuice',category:'속보',title:'유가 기사',published_at:now}]);
+ root.querySelector('[data-gnw-cat="전체"]').click();
+ const row=root.querySelector('[data-gnw-open="shared"]');
+ assert.equal(row.querySelector('.gnw-list-mark').textContent,'WTI');
+ assert.equal(row.querySelector('.gnw-list-subject').textContent,'유가');
+ assert.equal(row.querySelector('.gnw-title').textContent,'유가 기사');
 });

@@ -670,7 +670,9 @@
   }
   const marketParagraphClass = (item, copy) => item.source === '개미지티피'
     && mainOf(item) === '시장' && /\n\s*\n/.test(copy) ? ' gnw-market-paragraphs' : '';
-  function listIdentity(item) {
+  function listIdentity(item, projected) {
+    // Same read-only representative as the upper latest-news card for shared articles.
+    if(projected?.mark?.label && projected.name) return projected;
     const marks=window.GaemiGTPTickerMarks,main=mainOf(item);
     const symbols=[...new Set((item.tickers||[]).map(relatedSymbol).filter(s=>/^(?:[A-Z][A-Z0-9.\-]{0,14}|[0-9][A-Z0-9]{5})$/.test(s)))];
     const market=marks?.market?.(item.ai?.asset)||(item.markets||[]).map(value=>marks?.market?.(value)).find(Boolean);
@@ -694,17 +696,23 @@
     if(!mark?.label)return '';
     const safeColor=/^#[a-f0-9]{6}$/i.test(mark.color||'')?mark.color:'#475569';
     const label=String(mark.label);
-    const description=identity.name&&identity.name!==label?label+' '+identity.name:label;
-    // Text ticker only. Every badge uses the same rectangle, including when the
-    // company has a registered SVG logo. No verified ticker means no badge.
-    const size=label.length<=4?10:label.length<=6?9:Math.min(8,46/label.length);
-    return `<span class="gnw-list-mark" title="${escape(description)}" aria-label="${escape(description)}" style="background-color:${safeColor};font-size:${size}px">${escape(label)}</span>`;
+    const rawName=identity.kind==='market'&&identity.name==='국제유가'?'유가':
+      identity.kind==='stock'?(window.GaemiGTPTradingValueNames?.nameFor?.(label)||identity.name):identity.name;
+    const name=String(rawName||'').replace(/\s*\(\s*ADR\s*\)\s*$/i,'').replace(/\s+ADR\s*$/i,'').trim();
+    const description=name&&name!==label?label+' '+name:label;
+    const logo=identity.kind==='stock'?window.GaemiGTPStockMarks?.[label]:null;
+    const hasLogo=Boolean(logo&&typeof logo.path==='string'&&/^[0-9a-f]{6}$/i.test(logo.color||''));
+    const size=label.length<=3?11:Math.max(6,Math.min(10,24/label.length+2));
+    const badge=hasLogo
+      ? `<span class="gnw-list-mark gnw-list-mark--logo" title="${escape(description)}" aria-label="${escape(description)}"><svg viewBox="${escape(logo.viewBox||'0 0 24 24')}" aria-hidden="true"><path d="${escape(logo.path)}" fill="#${escape(logo.color)}"></path></svg></span>`
+      : `<span class="gnw-list-mark" title="${escape(description)}" aria-label="${escape(description)}" style="background-color:${safeColor};font-size:${size}px">${escape(label)}</span>`;
+    return `<span class="gnw-list-identity">${badge}${name?`<span class="gnw-list-subject">${escape(name)}</span>`:''}</span>`;
   }
   const selectionAvailable=()=> (IS_EDITORIAL||IS_BROADCAST_PAGE) && broadcast.mode==='repeat';
-  function renderListItem(item) {
+  function renderListItem(item, projected) {
     const time=listTimeText(item);
     const category=String(subOf(item)||mainOf(item)||'').trim();
-    const identity=listIdentity(item);
+    const identity=listIdentity(item, projected);
     const title=String(item.title||item.summary||item.body||'').trim();
     // Only article-analysis labels from the canonical projection; inferred
     // company classifications must never appear as the article's subject.
@@ -728,7 +736,7 @@
     return (ai()?.newsItems() || []).filter(item => inCategory(item)).filter(item => !q || [item.title,item.body,...item.issues,...item.tickers]
       .map(normalizeNewsSearch).join(' ').includes(q));
   }
-  function renderAiListItem(item) { return renderListItem(item); }
+  function renderAiListItem(item, projected) { return renderListItem(item, projected); }
   const stamp = item => Date.parse(item.published_at) || 0;
   function listTimestamp(item) {
     const completionTime = item?.ai?.alpaca ? item.ai_analyzed_at : null;
@@ -763,7 +771,8 @@
   }
   function renderAllList() {
     const rows=allRows().slice(0,visible);
-    return rows.map(item=>item.ai ? renderAiListItem(item) : renderListItem(item)).join('');
+    const projected=new Map((window.GaemiGTPNewsData?.getLatestBroadcastNews?.()?.items||[]).map(item=>[String(item.id),item]));
+    return rows.map(item=>item.ai ? renderAiListItem(item,projected.get(String(item.id))) : renderListItem(item,projected.get(String(item.id)))).join('');
   }
 
   function broadcastKey(item) {
