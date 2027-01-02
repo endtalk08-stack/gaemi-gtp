@@ -1528,8 +1528,8 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 :root[data-broadcast-market-layout] .central-widget-card__sparkline--down{color:var(--gtp-market-down,#ef5350)}
 :root[data-broadcast-market-layout] .gtp-perp-widget[data-direction="up"] .gtp-perp-widget__change{color:var(--gtp-market-up,#26a69a)}
 :root[data-broadcast-market-layout] .gtp-perp-widget[data-direction="down"] .gtp-perp-widget__change{color:var(--gtp-market-down,#ef5350)}
-.gswr-group[data-market="us"][data-direction="up"] :is(.gswr-strong,.gswr-rank),
-.gswr-group[data-market="us"] .gswr-rate[data-direction="up"]{color:var(--gtp-market-up,#26a69a)}
-.gswr-group[data-market="us"][data-direction="down"] :is(.gswr-strong,.gswr-rank),
-.gswr-group[data-market="us"] .gswr-rate[data-direction="down"]{color:var(--gtp-market-down,#ef5350)}
+.gswr-group[data-direction="up"] :is(.gswr-strong,.gswr-rank),
+.gswr-group .gswr-rate[data-direction="up"]{color:var(--gtp-market-up,#26a69a)}
+.gswr-group[data-direction="down"] :is(.gswr-strong,.gswr-rank),
+.gswr-group .gswr-rate[data-direction="down"]{color:var(--gtp-market-down,#ef5350)}
 

@@ -4000,9 +4000,11 @@ test('domestic HTS map headers use all existing cap-weighted quotes and live col
  const expected=group.stocks.reduce((a,s)=>a+s.market_cap*data.fixed_quotes[s.ticker].change_pct,0)/group.stocks.reduce((a,s)=>a+s.market_cap,0);
  assert.equal(h.querySelector('.krbd-group-rate').textContent,'+'+expected.toFixed(2)+'%');
  const positive=h.style.backgroundColor;
+ assert.equal(positive,'rgb(110, 142, 101)','domestic positive heat matches US high green');
  for(const s of group.stocks)data.fixed_quotes[s.ticker]={change_pct:-3};
  assert.equal(w.GaemiGTPKrBroadcastDashboard.updateFixedQuotes(root,data),true);
  assert.equal(h.querySelector('.krbd-group-rate').textContent,'-3.00%');
+ assert.equal(h.style.backgroundColor,'rgb(154, 85, 92)','domestic negative heat matches US high red');
  assert.notEqual(h.style.backgroundColor,positive);
  delete data.fixed_quotes[group.stocks[0].ticker];
  assert.equal(w.GaemiGTPKrBroadcastDashboard.updateFixedQuotes(root,data),true);
@@ -4063,13 +4065,14 @@ test('display industry vocabulary preserves exact registered data and resolves v
 });
 
 
-test('US broadcast quote and sector rate colors share Nasdaq palette, and related news stays on its own unchecked second line',()=>{
+test('KR and US broadcast quote and sector rate colors share Nasdaq palette, and related news stays on its own unchecked second line',()=>{
  const theme=readFileSync('frontend/theme/theme.css','utf8'),dock=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8'),pop=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
  assert.match(theme,/--gtp-market-up: #26a69a;/);assert.match(theme,/--gtp-market-down: #ef5350;/);
  for(const [direction,color] of [['up','#26a69a'],['down','#ef5350']]){
   const token='var(--gtp-market-'+direction+','+color+')';
   assert.ok(dock.includes('central-widget-card__kospi-change--'+direction+'{color:'+token));
-  assert.ok(dock.includes('.gswr-rate[data-direction="'+direction+'"]{color:'+token));
+  assert.ok(dock.includes('.gswr-group .gswr-rate[data-direction="'+direction+'"]{color:'+token));
+  assert.ok(dock.includes('.gswr-group[data-direction="'+direction+'"] :is(.gswr-strong,.gswr-rank)'));
   assert.ok(dock.includes('.gtp-perp-widget__change{color:'+token));
   assert.ok(pop.includes('.kr-popular__rate[data-direction="'+direction+'"]{color:'+token));
  }

@@ -18,11 +18,11 @@
   const shortSector = name => ({'로봇·자동화':'로봇','자동차·모빌리티':'자동차','전력·전기설비':'전력설비','데이터센터 인프라':'데이터센터','전자부품·디스플레이':'전자부품','지주회사':'지주사','조선·해양':'조선','방위산업':'방산','커뮤니케이션':'통신·미디어','경기소비재':'경기소비','필수소비재':'필수소비'}[name]||name);
   const fmt = (n, unit='%') => finite(n) ? (n>0?'+':'')+n.toFixed(2)+unit : '—';
   const el = (tag, cls, text) => {const e=document.createElement(tag); e.className=cls; if(text!==undefined)e.textContent=text;return e;};
-  const colors = {up:['#4b3031','#633b3e','#78494b','#925b5e'],down:['#303b4a','#38485f','#425571','#4c6182']};
+  const colors = {up:['#35473d','#567556','#6e8e65','#6e8e65'],down:['#4c383e','#814951','#9a555c','#9a555c']};
   function color(e,n,sector=false){
     const mag=Math.abs(n), tier=mag>=(sector?3:5)?3:mag>=2?2:mag>=.75?1:0;
     e.style.backgroundColor=!finite(n)?'#292a2c':n===0?'#343536':colors[n>0?'up':'down'][tier];
-    e.style.color=n<0?'#e0e8f3':'#efe9dc';
+    e.style.color=finite(n)&&n!==0?(n<0?'#f3e5e7':'#d6e7d4'):'#efe9dc';
   }
   function tile(name, rate, split, id, price, unit='%'){
     const e=el('div','krbd-tile'); if(id)e.dataset.quoteId=id;
