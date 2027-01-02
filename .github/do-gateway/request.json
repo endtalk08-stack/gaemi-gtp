@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/foreign_provider_list_verify_20270102.py",
-  "request_id": "foreigncombinedverify20270102",
-  "timeout": 60
+  "path": "ops/do-gateway/beincrypto_rss_migration_probe_20270102.py",
+  "request_id": "beinrssmigration20270102",
+  "timeout": 45
 }
