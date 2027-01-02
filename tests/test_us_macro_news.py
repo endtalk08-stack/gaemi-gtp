@@ -761,6 +761,20 @@ class GeminiWireTests(unittest.TestCase):
         self.assertIn("related_themes", prompt)
         self.assertNotIn("subject", results[row["id"]])
 
+    def test_registered_article_prompt_is_compact_and_uses_source_hints_only(self):
+        taxonomy = job._load_wire_taxonomy()
+        self.assertEqual(len(taxonomy["sectors"]), 11)
+        self.assertEqual(len(taxonomy["themes"]), 129)
+        prompt = job._wire_taxonomy_instruction(taxonomy, [{
+            "title": "Semiconductors and demand", "company_profiles": {"unrelated":"Restaurants"}
+        }])
+        self.assertLess(len(prompt), 400)
+        self.assertIn("관련 업종명 참고=반도체", prompt)
+        self.assertNotIn("레스토랑", prompt)
+        self.assertIn("기사 자체의 내용 기준", prompt)
+        self.assertNotIn("관련 업종명 참고", job._wire_taxonomy_instruction(
+            taxonomy, [{"headline":"Presidents meet"}]))
+
     def test_wire_taxonomy_known_labels_and_ambiguous_or_unknown_are_omitted(self):
         rows = [
             {"id": "1", "title_en": "US lifts tariffs on agricultural products"},
@@ -769,8 +783,8 @@ class GeminiWireTests(unittest.TestCase):
         ]
         output = {"items": [
             {"id": "1", "title": "미국이 농산물 관세를 철폐했다.", "headline_keyword": "농산물 관세 철폐",
-             "related_sectors": ["식품·농축수산", "unknown", "식품·농축수산"],
-             "related_themes": ["관세 철폐", "미등록 테마"]},
+             "related_sectors": ["필수소비재", "unknown", "필수소비재"],
+             "related_themes": ["농산물/제분", "미등록 테마"]},
             {"id": "2", "title": "대만 익일물 금리가 0.8%로 시작했다.", "headline_keyword": "대만 익일물 금리",
              "related_sectors": ["금융·핀테크"], "related_themes": ["금리"]},
             {"id": "3", "title": "정상들이 회담했다.", "headline_keyword": "정상 회담",
@@ -783,10 +797,10 @@ class GeminiWireTests(unittest.TestCase):
                 api_key="test", translate_titles=True)
         self.assertEqual(provider, "gemini")
         self.assertEqual(generate.call_count, 1)
-        self.assertEqual(results["1"]["related_sectors"], ["식품·농축수산"])
-        self.assertEqual(results["1"]["related_themes"], ["관세·무역정책"])
-        self.assertEqual(results["1"]["related_sector_ids"], ["food_agri"])
-        self.assertEqual(results["1"]["related_theme_ids"], ["tariffs"])
+        self.assertEqual(results["1"]["related_sectors"], ["필수소비재"])
+        self.assertEqual(results["1"]["related_themes"], ["농산물/제분"])
+        self.assertEqual(results["1"]["related_sector_ids"], [next(x["id"] for x in job._load_wire_taxonomy()["sectors"] if x["label"]=="필수소비재")])
+        self.assertEqual(results["1"]["related_theme_ids"], [next(x["id"] for x in job._load_wire_taxonomy()["themes"] if x["label"]=="농산물/제분")])
         for item in output["items"]:
             result = results[item["id"]]
             self.assertEqual(result["title"], item["title"])
@@ -1015,8 +1029,8 @@ class AlpacaTaxonomyTests(unittest.TestCase):
                   "lines":["마이크론은 메모리 생산을 확대한다.","신규 DRAM 제품을 생산할 계획이다."],
                   "category":"제품","keyword":"메모리 생산 확대","company_profiles":{}}
         reply={"choices":[{"finish_reason":"stop","message":{"content":json.dumps({"items":[{
-            **original,"related_sectors":["반도체","등록되지 않은 산업"],
-            "related_themes":["DRAM","등록되지 않은 테마"]}]},ensure_ascii=False)}}],
+            **original,"related_sectors":["정보기술","등록되지 않은 산업"],
+            "related_themes":["반도체","등록되지 않은 테마"]}]},ensure_ascii=False)}}],
             "usage":{"total_tokens":300}}
         response=io.BytesIO(json.dumps(reply).encode())
         response.headers={}
@@ -1043,15 +1057,15 @@ class AlpacaTaxonomyTests(unittest.TestCase):
             result=json.loads(raw)
             self.assertEqual(status,"private_ready")
             self.assertEqual({k:result[k] for k in original},original)
-            self.assertEqual(result["related_sectors"],["반도체"])
-            self.assertEqual(result["related_themes"],["DRAM"])
+            self.assertEqual(result["related_sectors"],["정보기술"])
+            self.assertEqual(result["related_themes"],["반도체"])
             db.close()
             article=exporter.build_feed(path)["items"][0]
             self.assertEqual(article["title"],original["title"])
             self.assertEqual(article["body"],"\n\n".join(original["lines"]))
             self.assertEqual(article["keyword"],original["keyword"])
-            self.assertEqual(article["related_sector_ids"],["semiconductor"])
-            self.assertEqual(article["related_theme_ids"],["dram"])
+            self.assertEqual(article["related_sector_ids"],[next(x["id"] for x in job._load_wire_taxonomy()["sectors"] if x["label"]=="정보기술")])
+            self.assertEqual(article["related_theme_ids"],[next(x["id"] for x in job._load_wire_taxonomy()["themes"] if x["label"]=="반도체")])
 
     def test_alpaca_full_original_and_variable_paragraphs_are_preserved(self):
         import io

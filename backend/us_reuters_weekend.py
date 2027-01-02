@@ -462,7 +462,7 @@ def process(db,quota,groq,stats,*,scope=None):
     if status!="queued":
         db.execute("UPDATE news SET status=? WHERE id=?",(status,ident));db.commit();return
     db.execute("UPDATE news SET input=?,ticker=? WHERE id=?",(json.dumps(inp,ensure_ascii=False),inp["ticker"],ident));db.commit()
-    taxonomy,instruction=p.taxonomy_prompt()
+    taxonomy,instruction=p.taxonomy_prompt([inp])
     payload={"model":MODEL,"messages":[{"role":"system","content":PROMPT+instruction},{"role":"user","content":json.dumps([{k:v for k,v in inp.items() if k!="provider_tickers"}],ensure_ascii=False)}],"max_completion_tokens":p.MAX_OUTPUT,"temperature":0.2,"reasoning_effort":"low","response_format":{"type":"json_object"},"stream":False}
     raw=json.dumps(payload,ensure_ascii=False).encode()
     # Byte-based conservative reservation; reported actual replaces this after response.
@@ -513,7 +513,7 @@ def reuters_taxonomy(result, taxonomy):
     Only Reuters uses this fallback; body mentions and keywords are not scanned.
     """
     tags = taxonomy_metadata(result)
-    if not taxonomy:
+    if not taxonomy or taxonomy.get("classification")=="registered_sector_industry":
         return tags
     from backend.us_macro_news import _resolve_wire_labels
     sector_index = {r["id"]: r for r in taxonomy["sectors"]}
@@ -581,8 +581,12 @@ def feed(db,now,*,scope=None):
         if not pair:continue
         x["main_category"],x["category"]=pair
         if not valid(x):continue
-        if pair[0] in {"업종","테마"}:
-            topic=source_topic(r.get("headline",""),taxonomy)
+        topic=source_topic(r.get("headline",""))
+        if pair[0]=="업종" and topic==("업종","transport","airline") and taxonomy.get("classification")=="registered_sector_industry" and not taxonomy_metadata(x):
+            # Explicit verified airline-service headline, never infer from a ticker.
+            from backend.us_macro_news import _wire_classification
+            x.update(_wire_classification({"related_sectors":["산업재"],"related_themes":["에어라인즈"]},r.get("headline",""),taxonomy))
+        if pair[0] in {"업종","테마"} and taxonomy.get("classification")!="registered_sector_industry":
             if topic and topic[0]==pair[0]:
                 _,sid,tid=topic
                 sec=next((a for a in taxonomy.get("sectors",[]) if a["id"]==sid),None)
