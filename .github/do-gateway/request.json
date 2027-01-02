@@ -1,4 +1,6 @@
 {
-  "operation": "restart",
-  "unit": "gaemigtp-us-reuters-weekend.service"
+  "operation": "run",
+  "path": "ops/do-gateway/reuters_keyword_prompt_compare_20270102.py",
+  "request_id": "reuterskeywordcompare20270102a",
+  "timeout": 80
 }
