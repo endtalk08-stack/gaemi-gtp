@@ -4135,6 +4135,7 @@ test('broadcast grouped market quotes preserve exactly one adapter and the saved
   assert.deepEqual(cells('qqq'),['qqq','spy','dia']);
   assert.deepEqual(cells('usdkrw'),['dollar-index','usdkrw']);
   assert.deepEqual(cells('kospi-index'),['kospi-index','kosdaq-index','night-futures']);
+  assert.equal(d.querySelector('[data-market-group-cell="night-futures"] .gtp-market-group-title span').textContent,'야간');
   for(const id of ['us-2y','spy','dia','dollar-index','kosdaq-index','night-futures']){
     assert.equal(d.querySelectorAll('[data-central-widget-id="'+id+'"]').length,1);
     assert.equal(card(id).parentElement.hidden,true);assert.equal(dock.isActive(id),true);
