@@ -51,7 +51,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-item:hover,.gnw-item:focus-visible { background:var(--gtp-hover); outline:none; }
 /* Only time, title, source and summary are visible on list cards. */
 .gnw-list-row { display:flex; align-items:baseline; justify-content:space-between; gap:16px; min-width:0; width:100%; }
-.gnw-list-heading { display:block; flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.55; text-align:justify; text-align-last:left; }
+.gnw-list-heading { display:block; flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.55; text-align:justify; text-align-last:left; text-justify:inter-word; }
 .gnw-list-time { display:inline; margin-inline-end:6px; color:var(--gtp-muted); font-size:15px; line-height:20px; font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; }
 /* Single-line rows share the 32px minimum; longer headlines grow without clipping. */
 .gnw-list-heading .gnw-title { display:inline; min-width:0; white-space:normal; overflow-wrap:anywhere; word-break:normal; color:var(--gtp-muted); font-size:15px; line-height:20px; font-weight:400; }
@@ -61,8 +61,8 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-list-industry { color:#285fbb; }
 .dark .gnw-list-sector { color:#6cc5a0; }
 .dark .gnw-list-industry { color:#80a9ef; }
-.gnw-list-identity { display:inline-flex; align-items:center; gap:4px; max-width:100%; vertical-align:middle; margin-inline-end:6px; }
-.gnw-list-mark { display:inline-grid; flex:0 0 24px; place-items:center; width:24px; min-width:24px; height:24px; border-radius:50%; vertical-align:middle; box-sizing:border-box; padding:0; color:#f5f5f6; font-weight:700; line-height:1; white-space:nowrap; }
+.gnw-list-identity { display:inline-flex; align-items:baseline; gap:4px; max-width:100%; vertical-align:baseline; margin-inline-end:6px; }
+.gnw-list-mark { display:inline-grid; flex:0 0 24px; align-self:center; place-items:center; width:24px; min-width:24px; height:24px; border-radius:50%; vertical-align:middle; box-sizing:border-box; padding:0; color:#f5f5f6; font-weight:700; line-height:1; white-space:nowrap; }
 .gnw-list-mark--logo { background:#fff; }
 .gnw-list-mark svg { width:16px; height:16px; }
 .gnw-list-subject { display:inline; color:var(--gtp-text); font-size:var(--gtp-quote-size,16px); line-height:20px; font-weight:var(--gtp-quote-weight,700); letter-spacing:-.3px; min-width:0; overflow-wrap:anywhere; }

@@ -2904,6 +2904,10 @@ test('news widget flows unchanged headline and canonical article labels after ti
  assert.equal(heading.querySelector('.gnw-list-category').textContent,'계약');
  assert.equal(heading.querySelector('.gnw-list-mark').textContent,'NVDA');
  assert.equal(heading.querySelector('.gnw-list-subject').textContent,'엔비디아');
+ assert.equal(heading.querySelector('.gnw-list-identity').nextSibling,heading.querySelector('.gnw-title'),'no stretchable whitespace between stock name and title');
+ assert.equal(heading.querySelector('.gnw-list-category').nextSibling,heading.querySelector('.gnw-list-identity'));
+ assert.equal(heading.querySelector('.gnw-list-time').nextSibling,heading.querySelector('.gnw-list-category'));
+ assert.match(read('frontend/widgets/news/news-widget.css'),/\.gnw-list-identity \{[^}]*align-items:baseline; gap:4px;[^}]*vertical-align:baseline; margin-inline-end:6px/);
  assert.equal(heading.querySelector('.gnw-list-mark').title,'NVDA 엔비디아');
  assert.equal(heading.querySelector('.gnw-title').textContent,title);
  assert.equal(heading.querySelector('.gnw-list-sector').textContent,'정보기술');

@@ -4106,10 +4106,10 @@ test('broadcast sector and popularity use compact content-sized ranks with the s
  const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
  assert.match(css,/\.central-widget-card--rising-sector:not\(\[data-gswr-folded="true"\]\)\{\s*height:auto;min-height:0;align-self:start;\s*--gswr-compact-font:var\(--gtp-quote-size,16px\)/);
  assert.match(css,/--gswr-compact-font:21px;--gswr-compact-line:24px/);
- assert.match(css,/\.gswr-group\{\s*display:grid;grid-template-columns:max-content minmax\(0,1fr\);gap:8px/);
- assert.match(css,/\.gswr-strong\{\s*grid-row:1;grid-column:1/);
- assert.match(css,/\.gswr-rank-line\{\s*grid-row:1;grid-column:2/);
- assert.match(css,/\.gswr-sector-line\{\s*grid-column:1\/-1;display:grid;grid-template-columns:minmax\(0,1fr\) max-content/);
+ assert.match(css,/\.gswr-group\{\s*display:grid;grid-template-columns:minmax\(0,1fr\) max-content max-content minmax\(0,1fr\);gap:8px/);
+ assert.match(css,/\.gswr-strong\{\s*grid-row:1;grid-column:2;text-align:center/);
+ assert.match(css,/\.gswr-rank-line\{\s*grid-row:1;grid-column:3;justify-content:center/);
+ assert.match(css,/\.gswr-sector-line\{\s*grid-column:1\/-1;display:flex;justify-content:center/);
  assert.match(css,/\.gswr-sector-news:not\(\[hidden\]\) \+ \.gswr-stocks\{\s*grid-column:1\/-1;margin-top:0;gap:8px/);
  assert.match(css,/\[data-broadcast-market-layout\] \.central-widget-card--rising-sector \.gswr-stock-taxonomy\{display:none\}/);
 });
