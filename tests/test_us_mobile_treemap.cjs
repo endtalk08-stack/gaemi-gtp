@@ -4,7 +4,8 @@ const test=require('node:test');
 const vm=require('node:vm');
 const js=readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js','utf8');
 const extract=(from,to)=>js.slice(js.indexOf(from),js.indexOf(to));
-const helpers=js.slice(js.indexOf('    const squarify ='),js.indexOf('    const treemapTextEm ='))+
+const registryHelpers=extract('    const registeredSectorKeys=', '    const verifiedHeatmap =');
+const helpers=registryHelpers+js.slice(js.indexOf('    const squarify ='),js.indexOf('    const treemapTextEm ='))+
   js.slice(js.indexOf('    const broadcastTreemapPane ='),js.indexOf('    const treemapSizeKey ='));
 function fixture(viewport,width,page='broadcast',standard=true){
   const classes=(...names)=>({contains:n=>names.includes(n),toggle(){}});
@@ -73,7 +74,7 @@ test('actual US heatmap renderer retains every fixture stock at 500, 375 and des
     const map=d.getElementById('marketIndustryMap');Object.defineProperty(map,'clientWidth',{value:width});
     map.getBoundingClientRect=()=>({top:50});d.getElementById('mainContent').getBoundingClientRect=()=>({top:0,bottom:975});
     const stubs="let requestedIndustryHeight=0,industryTreemapSizeKey='',industryRestQuotes=[],industryMapVerifiedAt=0;const bindIndustryTreemapResize=()=>{},canonicalCompanyTicker=x=>x,canonicalMarkTicker=x=>x,industrySymbol=x=>x,industryTickerMark=()=>document.createElement('span'),tradingValueDisplayName=x=>x.symbol,industryQuoteFor=()=>null,closeExpired=()=>false,formatChange=x=>x==null?'':x.toFixed(2)+'%',mapTileColor=()=>({tone:'is-up heat-mid'}),rememberIndustryEtfQuotes=()=>{},verifiedHeatmap=()=>false;";
-    const paint=w.eval('(()=>{'+stubs+geometry+render+';return renderIndustryMapFor;})()');
+    const paint=w.eval('(()=>{'+stubs+registryHelpers+geometry+render+';return renderIndustryMapFor;})()');
     paint(data,map);
     const rows=[...map.querySelectorAll('.industry-map-treemap-sector')],tiles=[...map.querySelectorAll('[data-industry-symbol]')];
     assert.equal(rows.length,10);assert.equal(tiles.length,count);assert.equal(new Set(tiles.map(x=>x.dataset.industrySymbol)).size,count);
@@ -92,6 +93,48 @@ test('actual US heatmap renderer retains every fixture stock at 500, 375 and des
       assert.equal(parseFloat(map.style.height),662);
       assert.ok(rows.every(row=>!row.hasAttribute('data-industry-mobile-band')));
     }
+    dom.window.close();
+  }
+});
+
+test('registered 11-sector map uses all four mobile bands without overlaps',()=>{
+  for(const width of [320,375,500]){
+    const {api,list}=fixture(width,width);
+    const layout=api.mobileUsBandLayout(width,true);
+    assert.equal(layout.groups.length,11);
+    assert.equal(new Set(layout.groups.map(v=>v[0])).size,11);
+    assert.deepEqual(Array.from(new Set(layout.groups.map(v=>v[5]))),[1,2,3,4]);
+    for(let i=0;i<layout.groups.length;i++){
+      const [key,x,y,w,h]=layout.groups[i];
+      assert.ok(x>=0&&y>=0&&x+w<=width+1e-5&&y+h<=layout.height+1e-5,key);
+      for(const [,X,Y,W,H] of layout.groups.slice(i+1))assert.ok(Math.min(x+w,X+W)-Math.max(x,X)<1e-5||Math.min(y+h,Y+H)-Math.max(y,Y)<1e-5,'overlap');
+    }
+  }
+});
+
+test('actual registered heatmap renders all 11 sectors and 33 verified fixture rows on desktop and phone',()=>{
+  const {JSDOM}=require('jsdom');
+  const roster=JSON.parse(readFileSync('backend/data/sector_map_representatives_v2.json','utf8'));
+  const css=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
+  const geometry=extract('    const TREEMAP_MIN_WIDTH =','    const bindIndustryTreemapResize =');
+  const render=extract('    const renderIndustryMapFor =','    const renderIndustryMap =');
+  // Explicit synthetic returns are only test fixtures, not published quotes.
+  const data={ok:true,items:[],broad_sector_version:'registered-11-sector-v2',broad_sectors:roster.groups.map(g=>({key:g.key,name:g.label,stocks:g.US.map((s,i)=>({symbol:s.ticker,name:s.name,market_cap_usd:s.market_cap,change_pct:i-1}))}))};
+  for(const [viewport,width,board] of [[375,375,false],[500,500,false],[1440,1156,false],[1440,1156,true]]){
+    const dom=new JSDOM('<style>'+css+'</style><main id="mainContent"><div id="centralWidgetDockBody"><div data-central-widget-id="industry"><div class="'+(board?'industry-sector-us-board industry-sector-us-board-separate':'industry-sector-us-standard')+'" data-industry-widget-target><div id="marketIndustryMap"></div></div></div></div></main>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+    const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';
+    Object.defineProperty(w,'innerWidth',{value:viewport});Object.defineProperty(w,'innerHeight',{value:975});
+    const map=d.getElementById('marketIndustryMap');Object.defineProperty(map,'clientWidth',{value:width});map.getBoundingClientRect=()=>({top:50});
+    d.getElementById('mainContent').getBoundingClientRect=()=>({top:0,bottom:975});
+    const stubs="let requestedIndustryHeight=0,industryTreemapSizeKey='',industryRestQuotes=[],industryMapVerifiedAt=0;const bindIndustryTreemapResize=()=>{},canonicalCompanyTicker=x=>x,canonicalMarkTicker=x=>x,industrySymbol=x=>x,industryTickerMark=()=>document.createElement('span'),tradingValueDisplayName=x=>x.name,industryQuoteFor=()=>null,closeExpired=()=>false,formatChange=x=>x==null?'':x.toFixed(2)+'%',mapTileColor=()=>({tone:'is-up heat-mid'}),rememberIndustryEtfQuotes=()=>{},verifiedHeatmap=()=>false;";
+    const paint=w.eval('(()=>{'+stubs+registryHelpers+geometry+render+';return renderIndustryMapFor;})()');
+    paint(data,map);
+    const rows=[...map.querySelectorAll('.industry-map-treemap-sector')],tiles=[...map.querySelectorAll('[data-industry-symbol]')];
+    assert.equal(rows.length,11,viewport+' '+board);
+    assert.equal(tiles.length,33);
+    assert.equal(new Set(tiles.map(x=>x.dataset.industrySymbol)).size,33);
+    assert.ok(tiles.every(tile=>parseFloat(tile.style.width)>0&&parseFloat(tile.style.height)>0));
+    assert.ok(rows.every(row=>row.querySelector('.industry-map-sector-name').textContent));
     dom.window.close();
   }
 });

@@ -1,6 +1,7 @@
 import { authorizeEditor } from '../../_lib/editorial-auth.js';
 import { STOCK_TAXONOMY, STOCK_TAXONOMY_VERSION, STOCK_SECTOR_LABELS } from '../../_lib/stock-taxonomy.js';
 import { US_ETF_REGISTRY } from '../../_lib/us-etf-profiles.js';
+import { readStockClassifications } from '../../_lib/news-stock-classification.js';
 
 const key = 'private/broadcast-popular/us.json';
 const reply = (body, status) => Response.json(body, {
@@ -69,12 +70,19 @@ export async function serveUnitedStatesPopularity({ request, env }, authorize = 
         !Array.isArray(d.items) || d.items.length!==20) return reply({ok:false},503);
     const profiles=d.items.some(r=>typeof r?.symbol==='string' && !ETF_BY_SYMBOL.has(r.symbol.toUpperCase()) && !Object.hasOwn(STOCK_TAXONOMY,r.symbol.toUpperCase()))
       ? await readRegisteredProfiles(env) : new Map();
+    const registry=await readStockClassifications(env);
     const items=d.items.map((r,i)=>{
       if (!r || r.rank!==i+1 || typeof r.name!=='string' || !r.name.trim() || r.name.length>80 ||
           typeof r.symbol!=='string' || !/^[A-Za-z0-9.\-]{1,20}$/.test(r.symbol) ||
           !numeric(r.price) || (r.price!==null && r.price<=0) || !numeric(r.change_pct) ||
           Date.parse(r.quote_at)!==at) throw Error('invalid_row');
-      return {rank:r.rank,name:r.name,symbol:r.symbol,price:r.price,change_pct:r.change_pct,quote_at:r.quote_at,...displayMetadata(r.symbol,profiles)};
+      const meta=displayMetadata(r.symbol,profiles);
+      if(registry&&!ETF_BY_SYMBOL.has(r.symbol.toUpperCase())){
+        const fixed=registry.lookup(r.symbol);
+        delete meta.sector;delete meta.themes;
+        if(fixed){meta.sector=fixed.sector;meta.themes=[fixed.industry];}
+      }
+      return {rank:r.rank,name:r.name,symbol:r.symbol,price:r.price,change_pct:r.change_pct,quote_at:r.quote_at,...meta};
     });
     return reply({ok:true,market:'us',window:'1m',rank_as_of:d.rank_as_of,stale:now-at>180000,items},200);
   } catch { return reply({ok:false},503); }

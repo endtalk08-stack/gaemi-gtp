@@ -1,6 +1,7 @@
 import { authorizeEditor } from '../../_lib/editorial-auth.js';
 import { krPopularCompanyMetadata } from '../../_lib/kr-popular-company-profiles.js';
 import { readKrCompanyRegistry } from '../../_lib/kr-company-registry.js';
+import { readStockClassifications } from '../../_lib/news-stock-classification.js';
 
 const key = 'private/broadcast-popular/kr.json';
 const afterHoursKey = 'private/broadcast-popular/kr-after-hours.json';
@@ -52,13 +53,15 @@ export async function serveKoreanPopularity({ request, env }, authorize = author
   if (!latest) return reply({ok:false},503);
   // Reuse existing company classifications for the owner-authorized rank response. No new feed.
   const registry = await readKrCompanyRegistry(env);
+  const fixed=await readStockClassifications(env);
   for (const item of latest.data.items) {
     const name = item.name.trim();
     const saved = krPopularCompanyMetadata(name);
     const profile = saved.related_sectors?.length ? saved : registry.get(name);
-    const sector = profile?.related_sectors?.[0];
+    const registration=fixed?.lookup(saved.tickers?.[0]||profile?.tickers?.[0]);
+    const sector = fixed?registration?.sector:profile?.related_sectors?.[0];
     if (sector) item.sector = sector;
-    const themes = profile?.related_themes;
+    const themes = fixed?(registration?[registration.industry]:[]):profile?.related_themes;
     if (Array.isArray(themes) && themes.length) item.themes = themes;
   }
   return reply(latest.data,200);

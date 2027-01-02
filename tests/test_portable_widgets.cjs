@@ -3039,15 +3039,16 @@ test('popular rank routes reuse exact registered sector and theme metadata in bo
  const krNames=['삼성전자','LS에코에너지','미등록',...Array.from({length:7},(_,i)=>'미등록'+i)];
  const kr={ok:true,market:'kr',window:'1m',rank_as_of:at,items:krNames.map((name,i)=>({rank:i+1,name,change_pct:i}))};
  const krProfile={ok:true,taxonomy_version:'0.1.0-review',items:{'229640':{ticker:'229640',name:'LS에코에너지',intro:'전력 케이블을 제조한다.',sector_id:'power',sector_label:'전력·전기설비',theme_ids:['power_cable'],theme_labels:['전력 케이블']}}};
- const reads=[];const krEnv={DATA_R2:{get:async key=>{reads.push(key);return {size:3000,json:async()=>key.endsWith('kr-company-profiles.json')?krProfile:kr}}}};
+ const fixed={schema_version:1,taxonomy_version:'registered',groups:[{sector:'정보기술',industry:'반도체',KR:['005930'],US:['NVDA']},{sector:'산업재',industry:'전기 제품',KR:['229640'],US:[]},{sector:'금융',industry:'금융/렌탈/리스',KR:[],US:['FLD']}]};
+ const reads=[];const krEnv={DATA_R2:{get:async key=>{reads.push(key);return {size:3000,json:async()=>key.includes('stock-classifications-v2')?fixed:key.endsWith('kr-company-profiles.json')?krProfile:kr}}}};
  const krRes=await serveKoreanPopularity({request:new Request('https://example.test/broadcast-data/popular/kr'),env:krEnv},async()=>true,now);
- const kd=await krRes.json();assert.equal(krRes.status,200);assert.deepEqual(kd.items[0].themes,['HBM','DRAM','파운드리']);assert.deepEqual(kd.items[1].themes,['전력 케이블']);assert.equal(kd.items[2].themes,undefined);assert.equal(reads.length,2);
+ const kd=await krRes.json();assert.equal(krRes.status,200);assert.deepEqual(kd.items[0].themes,['반도체']);assert.deepEqual(kd.items[1].themes,['전기 제품']);assert.equal(kd.items[2].themes,undefined);assert.equal(reads.length,3);
  const syms=['NVDA','FLD','UNKNOWN',...Array.from({length:17},(_,i)=>'TEST'+i)];
  const us={ok:true,market:'us',window:'1m',rank_as_of:at,items:syms.map((symbol,i)=>({rank:i+1,name:symbol,symbol,price:100,change_pct:i,quote_at:at}))};
  const usProfile={version:1,items:{FLD:{name_ko:'폴드 홀딩스',intro:'디지털 자산 관련 서비스를 제공한다.',source_url:'https://example.test/fld',taxonomy_version:'0.1.0-review',sector_id:'digital_assets',sector_label:'디지털자산·블록체인',theme_ids:['bitcoin'],theme_labels:['비트코인']}}};
- const ur=[];const usEnv={DATA_R2:{get:async key=>{ur.push(key);return {size:3000,json:async()=>key.endsWith('us-stock-profiles.json')?usProfile:us}}}};
+ const ur=[];const usEnv={DATA_R2:{get:async key=>{ur.push(key);return {size:3000,json:async()=>key.includes('stock-classifications-v2')?fixed:key.endsWith('us-stock-profiles.json')?usProfile:us}}}};
  const usRes=await serveUnitedStatesPopularity({request:new Request('https://example.test/broadcast-data/popular/us'),env:usEnv},async()=>true,now);
- const ud=await usRes.json();assert.equal(usRes.status,200);assert.deepEqual(ud.items[0].themes,['AI 가속기','팹리스']);assert.deepEqual(ud.items[1].themes,['비트코인']);assert.equal(ud.items[2].themes,undefined);assert.equal(ur.length,2);
+ const ud=await usRes.json();assert.equal(usRes.status,200);assert.deepEqual(ud.items[0].themes,['반도체']);assert.deepEqual(ud.items[1].themes,['금융/렌탈/리스']);assert.equal(ud.items[2].themes,undefined);assert.equal(ur.length,3);
 });
 
 test('administrator recording preserves exact pixel dimensions, waits for voice, and captures only its audio',async()=>{
@@ -3623,13 +3624,14 @@ test('rising sector shares existing registered taxonomy, preserves rank/news and
   const stocks=(market==='kr'?[['005930','삼성전자'],['229640','LS에코에너지'],['999999','미등록']]:[['NVDA','엔비디아'],['FLD','폴드 홀딩스'],['UNKNOWN','미등록']]).map(([symbol,name],i)=>({symbol,name,change_pct:3-i}));
   data[market]={ok:true,market,source:market==='kr'?'kis:etf-multprice+component-stock-price':'kis:regular-etf+registered-cap-holdings',sector_count:market==='kr'?17:22,valid_count:market==='kr'?17:22,fetched_at:now,items:[{rank:1,name:'테스트',change_pct:2,stocks},{rank:2,name:'보합',change_pct:0,stocks},{rank:3,name:'약세',change_pct:-1,stocks}],weak_items:[{rank:17,name:'약세',change_pct:-2,stocks}]};
  }
- const env={DATA_R2:{get:async key=>{reads.push(key);return {size:3000,json:async()=>key.endsWith('kr-company-profiles.json')?profileKR:profileUS};}},NEWS_QUOTES:{fetch:async request=>{calls.push(request.url);const u=new URL(request.url);return Response.json(data[u.searchParams.get('view').startsWith('kr')?'kr':'us'],{headers:{'Cache-Control':'no-store'}});}}};
+ const fixed={schema_version:1,taxonomy_version:'registered',groups:[{sector:'정보기술',industry:'반도체',KR:['005930'],US:['NVDA']},{sector:'산업재',industry:'전기 제품',KR:['229640'],US:[]},{sector:'금융',industry:'금융/렌탈/리스',KR:[],US:['FLD']}]};
+ const env={DATA_R2:{get:async key=>{reads.push(key);return {size:3000,json:async()=>key.includes('stock-classifications-v2')?fixed:key.endsWith('kr-company-profiles.json')?profileKR:profileUS};}},NEWS_QUOTES:{fetch:async request=>{calls.push(request.url);const u=new URL(request.url);return Response.json(data[u.searchParams.get('view').startsWith('kr')?'kr':'us'],{headers:{'Cache-Control':'no-store'}});}}};
  const get=(market,part='')=>onRequestGet({request:new Request('https://example.test/market/us-industries?view='+market+'-etf-ranks'+part),env});
  for(const market of ['kr','us']){
   const response=await get(market);assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'no-store');const result=await response.json();
   const stocks=result.items[0].stocks;
-  assert.deepEqual(stocks[0].own_themes,market==='kr'?['HBM','DRAM','파운드리']:['AI 가속기','팹리스']);
-  assert.deepEqual(stocks[1].own_themes,market==='kr'?['전력 케이블']:['비트코인']);
+  assert.deepEqual(stocks[0].own_themes,['반도체']);
+  assert.deepEqual(stocks[1].own_themes,market==='kr'?['전기 제품']:['금융/렌탈/리스']);
   assert.equal(stocks[2].own_sector,undefined);assert.equal(stocks[2].own_themes,undefined);
   assert.deepEqual(result.items[1],data[market].items[1]);assert.deepEqual(result.weak_items[0].stocks,stocks);
   assert.deepEqual(stocks.map(({own_sector,own_themes,...s})=>s),data[market].items[0].stocks);
@@ -3643,8 +3645,8 @@ test('rising sector shares existing registered taxonomy, preserves rank/news and
   assert.equal(rows[2].querySelector('.gswr-stock-taxonomy'),null);dom.window.close();
   await get(market);
  }
- assert.equal(reads.length,2,'reuse registry cache, not an extra quote feed');assert.equal(calls.length,4);
- const stockOnly=await get('kr','&part=stocks');assert.deepEqual(await stockOnly.json(),data.kr);assert.equal(reads.length,2);
+ assert.equal(reads.length,1,'both markets reuse exact same canonical registry cache');assert.equal(calls.length,4);
+ const stockOnly=await get('kr','&part=stocks');assert.deepEqual(await stockOnly.json(),data.kr);assert.equal(reads.length,1);
 });
 
 test('rising sector rotates strong 1 to 3 and weak 1 to 3, matches direction-specific news',()=>{

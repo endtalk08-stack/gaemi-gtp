@@ -1,4 +1,5 @@
 import { forwardNewsQuotes } from '../_lib/news-quotes.js';
+import { readStockClassifications } from '../_lib/news-stock-classification.js';
 import { STOCK_TAXONOMY } from '../_lib/stock-taxonomy.js';
 import { readKrCompanyRegistry } from '../_lib/kr-company-registry.js';
 import { readRegisteredProfiles, displayMetadata } from '../broadcast-data/popular/us.js';
@@ -63,10 +64,12 @@ export async function onRequestGet(context) {
       const symbol=symbolOf(stock);
       return symbol&&!Object.hasOwn(STOCK_TAXONOMY,symbol);
     }));
-    const profiles=needsRegistry?await registered(context.env,market):new Map();
+    const fixed=await readStockClassifications(context.env);
+    const profiles=!fixed&&needsRegistry?await registered(context.env,market):new Map();
     let changed=false;
     for(const row of targets)row.stocks=row.stocks.map(stock=>{
-      const labels=ownLabels(stock,market,profiles);
+      const registration=fixed?.lookup(symbolOf(stock));
+      const labels=registration?{sector:registration.sector,themes:[registration.industry]}:fixed?{}:ownLabels(stock,market,profiles);
       if(!labels.sector&&!labels.themes?.length)return stock;
       changed=true;return {...stock,...(labels.sector?{own_sector:labels.sector}:{}),...(labels.themes?.length?{own_themes:labels.themes}:{})};
     });

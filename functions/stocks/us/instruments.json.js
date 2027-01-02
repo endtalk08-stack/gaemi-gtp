@@ -1,3 +1,4 @@
+import { readStockClassifications } from '../../_lib/news-stock-classification.js';
 // Serve the existing R2 instrument/industry snapshot to the Pages sidebar.
 // No collection, Neon query, or R2 writes.
 export async function onRequestGet({ env }) {
@@ -18,15 +19,17 @@ export async function onRequestGet({ env }) {
   try {
     const snapshot = await object.json();
     if (!Array.isArray(snapshot?.items)) throw new Error('invalid_snapshot');
+    const registry=await readStockClassifications(env);
     const items = snapshot.items
       .filter(item => typeof item?.symbol === 'string' &&
         typeof item?.industry === 'string' && item.industry.trim())
-      .map(item => ({ symbol: item.symbol, industry: item.industry.trim() }));
+      .map(item => ({ symbol: item.symbol, industry: registry?.lookup(item.symbol)?.industry || (registry ? "" : item.industry.trim()) })).filter(item=>item.industry);
 
     // Walmart's issuer lists WMT under All Other General Merchandise Stores.
     // https://stock.walmart.com/company-information
     if (!items.some(item => item.symbol === 'WMT')) {
-      items.push({ symbol: 'WMT', industry: '종합 소매' });
+      const row=registry?.lookup('WMT');
+      if(row||!registry)items.push({ symbol: 'WMT', industry: row?.industry||'종합 소매' });
     }
     return Response.json({ ok: true, items }, {
       headers: { 'Cache-Control': 'public, max-age=300, s-maxage=300' }

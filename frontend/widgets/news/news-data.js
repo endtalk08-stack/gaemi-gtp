@@ -93,6 +93,12 @@
       const saved=JSON.parse(localStorage.getItem('gaemiGTP_us_heatmap_last_verified_v1')||'null');
       if(!saved||saved.data?.ok!==true||!Array.isArray(saved.data.items)||!Number.isFinite(saved.savedAt)||
         now<saved.savedAt||now-saved.savedAt>maxAge||(roster?.at||0)>=saved.savedAt)return;
+      if(saved.data.broad_sector_version==='registered-11-sector-v2'&&Array.isArray(saved.data.broad_sectors)&&saved.data.broad_sectors.length===11){
+        const rows=saved.data.broad_sectors.flatMap(g=>(g?.stocks||[]).map(s=>({...s,sector:g.name})));
+        const valid=rows.filter(r=>typeof r?.symbol==='string'&&typeof r.name==='string'&&Number.isFinite(r.market_cap_usd)&&r.market_cap_usd>0&&Number.isFinite(r.change_pct));
+        if(valid.length===33&&new Set(valid.map(r=>symbolOf(r.symbol))).size===33)setUsMajorCompanyRoster(valid,saved.savedAt,false);
+        return;
+      }
       const valid=saved.data.items.flatMap(r=>[...(r?.stocks||[]),...(r?.featured_stocks||[])])
         .filter(r=>typeof r?.symbol==='string'&&typeof r.name==='string'&&Number.isFinite(r.market_cap_usd)&&r.market_cap_usd>0&&Number.isFinite(r.change_pct));
       if(new Set(valid.map(r=>symbolOf(r.symbol))).size<40)return;

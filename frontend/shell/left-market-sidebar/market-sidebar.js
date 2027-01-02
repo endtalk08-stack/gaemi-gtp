@@ -303,7 +303,24 @@
     const INDUSTRY_CACHE_MAX_AGE=72*60*60*1000;
     let industryMapFromCache=false;
     let lastIndustryQuoteSignature='';
+    const registeredSectorKeys=['information_technology','communication_services','consumer_discretionary','finance','healthcare','industrials','consumer_staples','energy','materials','utilities','real_estate'];
+    const registeredSectorNames=['정보기술','커뮤니케이션','경기소비재','금융','헬스케어','산업재','필수소비재','에너지','기초소재','유틸리티','부동산'];
+    const registeredRows=data=>{
+      if(data?.broad_sector_version!=='registered-11-sector-v2'||!Array.isArray(data.broad_sectors)||data.broad_sectors.length!==11)return null;
+      const seen=new Set(),rows=[];
+      for(let i=0;i<11;i++){
+        const row=data.broad_sectors[i];
+        if(row?.key!==registeredSectorKeys[i]||row.name!==registeredSectorNames[i]||!Array.isArray(row.stocks)||row.stocks.length!==3)return null;
+        for(const stock of row.stocks){
+          if(typeof stock?.symbol!=='string'||!stock.name||seen.has(stock.symbol)||!Number.isFinite(stock.market_cap_usd)||stock.market_cap_usd<=0||!Number.isFinite(stock.change_pct))return null;
+          seen.add(stock.symbol);
+        }
+        rows.push({sector:{key:row.key,name:row.name,hideChange:false},stocks:row.stocks});
+      }
+      return rows;
+    };
     const verifiedHeatmap = data => {
+      if(data?.broad_sector_version==='registered-11-sector-v2')return Boolean(registeredRows(data));
       if (data?.ok !== true || !Array.isArray(data.items)) return false;
       const symbols=new Set(data.items.flatMap(row=>[...(row?.stocks||[]),...(row?.featured_stocks||[])])
         .filter(stock=>typeof stock?.symbol==='string' && Number.isFinite(stock.market_cap_usd) && stock.market_cap_usd>0 && Number.isFinite(stock.change_pct))
@@ -653,7 +670,17 @@
       window.GaemiGTPPageMode === 'broadcast' &&
       list.parentElement?.classList?.contains('industry-sector-us-standard') &&
       Boolean(broadcastTreemapPane(list));
-    const mobileUsBandLayout = width => {
+    const mobileUsBandLayout = (width,registered=false) => {
+      if(registered){
+        const blocks=[registeredSectorKeys.slice(0,1),registeredSectorKeys.slice(1,3),registeredSectorKeys.slice(3,6),registeredSectorKeys.slice(6)];
+        const groups=[];let y=0;
+        for(let band=0;band<blocks.length;band++){
+          const keys=blocks[band],columns=Math.min(keys.length,width<430?2:3),h=Math.max(210,Math.round(width*.52));
+          for(let i=0;i<keys.length;i++){const columnsInRow=Math.min(columns,keys.length-Math.floor(i/columns)*columns);groups.push([keys[i],(i%columns)*width/columnsInRow,y+Math.floor(i/columns)*h,width/columnsInRow,h,band+1]);}
+          y+=h*Math.ceil(keys.length/columns);
+        }
+        return {height:y,groups};
+      }
       const first = Math.max(230, Math.round(width * .56));
       const second = Math.max(260, Math.round(width * .61));
       const third = Math.max(230, Math.round(width * .54));
@@ -699,7 +726,7 @@
       }
       if (width > 0 && useMobileUsBands(list)) {
         main?.classList?.toggle('gaemi-industry-windowed-fill', false);
-        const {height} = mobileUsBandLayout(width);
+        const {height} = mobileUsBandLayout(width,list.dataset?.registeredSectorVersion==="registered-11-sector-v2");
         return {width,height};
       }
       const compactBroadcast=window.GaemiGTPPageMode==='broadcast' && width>0 && width<TREEMAP_MIN_WIDTH;
@@ -950,7 +977,9 @@
       ];
       const rowsByKey = new Map([...visibleSectors, ...supplementalThemes]
         .map(row => [row.sector.key, row]));
-      const orderedRows = sectorOrder.map(key => rowsByKey.get(key)).filter(Boolean);
+      const canonicalRows=registeredRows(data);
+      if(canonicalRows)list.dataset.registeredSectorVersion="registered-11-sector-v2";else delete list.dataset.registeredSectorVersion;
+      const orderedRows = canonicalRows || sectorOrder.map(key => rowsByKey.get(key)).filter(Boolean);
       // Sector labels follow the existing verified ETF feed in every supported session.
       const sectorQuoteFor = (sector) => industryQuoteFor(sectorEtfs[sector.key]);
       const sectorPctFor = (sector) => {
@@ -1070,7 +1099,7 @@
           symbol:stock.symbol,name:stock.name,sector:row.sector.name,market_cap_usd:stock.market_cap_usd
         }))),industryMapVerifiedAt);
       }
-      industryTreemapHasData = displayRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= TREEMAP_MIN_CAPS;
+      industryTreemapHasData = displayRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= (canonicalRows?33:TREEMAP_MIN_CAPS);
       const size = industryTreemapSize(list);
       if (requestedIndustryHeight && broadcastTreemapPane(list) && window.innerWidth >= 1024) {
         list.style.setProperty('--industry-domestic-height', size.height + 'px');
@@ -1105,10 +1134,15 @@
         const slots={information_technology:[0,0,.5,.5],communication_services:[.5,0,.304,.5],consumer_discretionary:[.804,0,.196,.5],
           theme_semiconductors:[0,.5,.5,.5],finance:[.5,.5,.157,.5],consumer_staples:[.657,.5,.178,.25],healthcare:[.657,.75,.178,.25],
           energy:[.835,.5,.165,.185],theme_bitcoin:[.835,.685,.165,.155],industrials:[.835,.84,.165,.16]};
-        const boxes=mobileBands ? mobileUsBandLayout(width).groups.flatMap(([key,x,y,w,h,band]) => {
+        const registeredSlots=canonicalRows?Object.fromEntries([
+          [registeredSectorKeys.slice(0,3),[.45,.30,.25]],
+          [registeredSectorKeys.slice(3,7),[.28,.26,.24,.22]],
+          [registeredSectorKeys.slice(7),[.25,.25,.25,.25]]
+        ].flatMap(([keys,widths],i)=>keys.map((key,j)=>[key,[widths.slice(0,j).reduce((a,b)=>a+b,0),i/3,widths[j],1/3]]))):slots;
+        const boxes=mobileBands ? mobileUsBandLayout(width,Boolean(canonicalRows)).groups.flatMap(([key,x,y,w,h,band]) => {
           const item=sectors.find(row=>row.sector.key===key);
           return item ? [{item,x,y,w,h,band}] : [];
-        }) : board?sectors.map(item=>{const [x,y,w,h]=slots[item.sector.key];return {item,x:x*width,y:y*referenceHeight,w:w*width,h:h*referenceHeight};})
+        }) : board?sectors.map(item=>{const [x,y,w,h]=registeredSlots[item.sector.key];return {item,x:x*width,y:y*referenceHeight,w:w*width,h:h*referenceHeight};})
           :alignTreemapSeams(squarify(sectors,0,0,width,referenceHeight),referenceHeight);
         boxes.forEach((box, index) => {
           const { sector, stocks: ranked } = box.item;
@@ -1819,7 +1853,7 @@
       if (industryViewActive() && industryMapData) {
         // Quotes may arrive repeatedly with the same visible return: retain all
         // verified values, but don't recreate the 52 tiles on identical frames.
-        const symbols=new Set(industryMapData.items.flatMap(row=>[...(row.stocks||[]),...(row.featured_stocks||[])])
+        const symbols=new Set((industryMapData.broad_sectors||industryMapData.items).flatMap(row=>[...(row.stocks||[]),...(row.featured_stocks||[])])
           .map(stock=>industrySymbol(stock.symbol)));
         const board=industryMapElement?.parentElement?.classList?.contains('industry-sector-us-board');
         for(const quote of [...industryLiveQuotes,...industryLastVerifiedQuotes.values()]){
