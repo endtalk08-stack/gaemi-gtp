@@ -314,6 +314,16 @@
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__article-age[hidden]{display:none!important}
 
 /* Match the existing US Nasdaq market direction colors; domestic colors stay unchanged. */
-.gtv.kr-popular--us-popular-rank #krPopularRows .kr-popular__rate[data-direction="up"]{color:#26a69a}
-.gtv.kr-popular--us-popular-rank #krPopularRows .kr-popular__rate[data-direction="down"]{color:#ef5350}
+.gtv.kr-popular--us-popular-rank #krPopularRows .kr-popular__rate[data-direction="up"]{color:var(--gtp-market-up,#26a69a)}
+.gtv.kr-popular--us-popular-rank #krPopularRows .kr-popular__rate[data-direction="down"]{color:var(--gtp-market-down,#ef5350)}
 .gtv.kr-popular--us-popular-rank #krPopularRows .kr-popular__taxonomy-themes:not([hidden]){margin-left:0}
+
+/* The related title begins on a new full-width line, after stock and sector.
+   Age belongs to that title. A check is shown only when a real article exists. */
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__related-news{
+  display:block;min-width:0;width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;
+}
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__related-news[hidden]{display:none!important}
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__related-news .kr-popular__issue:not([hidden])::before{
+  content:'✓';display:inline;margin-inline-end:6px;font-weight:400;color:inherit;
+}

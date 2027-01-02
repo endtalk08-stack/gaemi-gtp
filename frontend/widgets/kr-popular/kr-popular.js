@@ -273,9 +273,10 @@
         taxonomy.append(taxonomyThemes);
         const issue=label('market-stock-issue kr-popular__issue',''),age=label('kr-popular__article-age','');
         const viewport=elSpan('kr-popular__article-viewport'),track=elSpan('kr-popular__article-track');
-        track.append(taxonomy,issue,age);viewport.append(track);
+        const newsLine=elSpan('kr-popular__related-news');newsLine.append(issue,age);
+        track.append(taxonomy,newsLine);viewport.append(track);
         line.append(left,viewport);headline.append(line);content.append(headline);row.append(content);
-        parts={rank,ticker,name,rate,taxonomy,taxonomyThemes,issue,age};rowParts.set(row,parts);
+        parts={rank,ticker,name,rate,taxonomy,taxonomyThemes,issue,age,newsLine};rowParts.set(row,parts);
       }
       row.dataset.popularStock=item.symbol;row.dataset.popularRank=String(item.rank);
       row.classList.toggle('kr-popular__hero',item.rank===rows[0]?.rank);
@@ -292,7 +293,7 @@
       parts.taxonomyThemes.hidden=!industries;parts.taxonomy.hidden=!industries;
       parts.taxonomy.title=original.join(' · ')||industries;
       const article=item.related_article;
-      setText(parts.issue,article?.title||'');parts.issue.title=parts.issue.textContent;parts.issue.hidden=!parts.issue.textContent;
+      setText(parts.issue,article?.title||'');parts.issue.title=parts.issue.textContent;parts.issue.hidden=!parts.issue.textContent;parts.newsLine.hidden=!parts.issue.textContent;
       parts.age.dataset.usNewsPublishedAt=String(article?.published_at||'');
       const at=Date.parse(article?.published_at);parts.age.title=Number.isFinite(at)?new Date(at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'';
       updateArticleAge(parts.age);

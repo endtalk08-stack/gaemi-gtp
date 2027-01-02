@@ -2875,12 +2875,14 @@ test('broadcast US popularity uses verified 1–20 rank, exact own tags and arti
  assert.match(css,/width:clamp\(260px,66cqi,304px\);max-width:100%/);
  assert.match(css,/display:block;justify-self:end;text-align:right;white-space:nowrap;vertical-align:baseline;font-variant-numeric:tabular-nums/);
  assert.equal(first.querySelector('.kr-popular__taxonomy-sector'),null);
- assert.match(css,/\.gtv\.kr-popular--us-popular-rank #krPopularRows \.kr-popular__rate\[data-direction="up"\]\{color:#26a69a\}/);
- assert.match(css,/\.gtv\.kr-popular--us-popular-rank #krPopularRows \.kr-popular__rate\[data-direction="down"\]\{color:#ef5350\}/);
+ assert.match(css,/\.gtv\.kr-popular--us-popular-rank #krPopularRows \.kr-popular__rate\[data-direction="up"\]\{color:var\(--gtp-market-up,#26a69a\)\}/);
+ assert.match(css,/\.gtv\.kr-popular--us-popular-rank #krPopularRows \.kr-popular__rate\[data-direction="down"\]\{color:var\(--gtp-market-down,#ef5350\)\}/);
  assert.equal(first.querySelector('.kr-popular__taxonomy-themes').textContent,'주요 은행');
- assert.deepEqual([...first.querySelector('.kr-popular__article-track').children].map(n=>n.className),['kr-popular__taxonomy','market-stock-issue kr-popular__issue','kr-popular__article-age']);
+ assert.deepEqual([...first.querySelector('.kr-popular__article-track').children].map(n=>n.className),['kr-popular__taxonomy','kr-popular__related-news']);
+ assert.deepEqual([...first.querySelector('.kr-popular__related-news').children].map(n=>n.className),['market-stock-issue kr-popular__issue','kr-popular__article-age']);
+ assert.equal(first.querySelector('.kr-popular__related-news').hidden,false);
  assert.equal(first.querySelector('.kr-popular__issue').textContent,'실제 기사 제목');assert.equal(first.querySelector('.kr-popular__article-age').textContent,'1분전');
- assert.equal(list.children[1].querySelector('.kr-popular__issue').hidden,true);
+ assert.equal(list.children[1].querySelector('.kr-popular__issue').hidden,true);assert.equal(list.children[1].querySelector('.kr-popular__related-news').hidden,true);
  assert.equal(list.style.getPropertyValue('--us-news-fill-height'),'146px');
  panelHeight=1000;w.dispatchEvent(new w.Event('resize'));assert.equal(list.style.getPropertyValue('--us-news-fill-height'),'596px');
  tick('in');tick('in');assert.deepEqual(ranks(),Array.from({length:10},(_,i)=>i+1));assert.equal(animations,0);
@@ -4053,4 +4055,19 @@ test('display industry vocabulary preserves exact registered data and resolves v
  assert.equal(d.querySelector('#sec .gswr-name').textContent,'금광');
  assert.deepEqual([...d.querySelectorAll('#sec .gswr-stock-taxonomy-themes')].map(n=>n.textContent),['금광','금광','금광']);
  assert.equal(JSON.stringify(rank),before);dom.window.close();
+});
+
+
+test('US broadcast quote and sector rate colors share Nasdaq palette, and related news gets its own checked line',()=>{
+ const theme=readFileSync('frontend/theme/theme.css','utf8'),dock=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8'),pop=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
+ assert.match(theme,/--gtp-market-up: #26a69a;/);assert.match(theme,/--gtp-market-down: #ef5350;/);
+ for(const [direction,color] of [['up','#26a69a'],['down','#ef5350']]){
+  const token='var(--gtp-market-'+direction+','+color+')';
+  assert.ok(dock.includes('central-widget-card__kospi-change--'+direction+'{color:'+token));
+  assert.ok(dock.includes('.gswr-rate[data-direction="'+direction+'"]{color:'+token));
+  assert.ok(dock.includes('.gtp-perp-widget__change{color:'+token));
+  assert.ok(pop.includes('.kr-popular__rate[data-direction="'+direction+'"]{color:'+token));
+ }
+ assert.match(pop,/\.kr-popular__related-news\{\s*display:block/);
+ assert.match(pop,/\.kr-popular__related-news \.kr-popular__issue:not\(\[hidden\]\)::before\{\s*content:'✓'/);
 });

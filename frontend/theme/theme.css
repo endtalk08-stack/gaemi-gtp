@@ -40,6 +40,9 @@
      (market cards, perp cards, heatmap tiles and sector tiles). Keywords excluded. */
   --gtp-quote-size: 16px;
   --gtp-quote-weight: 700;
+  /* One market move palette. The US Nasdaq candle colors are the reference. */
+  --gtp-market-up: #26a69a;
+  --gtp-market-down: #ef5350;
 
   /* Shared top-header geometry */
   --gtp-header-height: 64px;

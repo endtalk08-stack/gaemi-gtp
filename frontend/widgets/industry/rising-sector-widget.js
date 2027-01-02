@@ -147,7 +147,7 @@
     window.dispatchEvent(new CustomEvent('gaemi:industry-rank-direction',{detail:{direction:row.direction,rank:row.displayRank,market}}));
   }
   function renderGroup(row,data){
-    const wrap=el('div','gswr-group');wrap.dataset.direction=row.direction;
+    const wrap=el('div','gswr-group');wrap.dataset.direction=row.direction;wrap.dataset.market=data.market;
     wrap.title=(data.mode==='close'?'정규장 종가 '+data.session_date+' · ':data.stale?'마지막 확인 시세 · ':'')+row.name+' '+row.change_pct.toFixed(2)+'% · '+row.code+' · '+data.as_of;
     const rank=el('div','gswr-rank',String(row.displayRank));rank.append(el('small','','위'));
     const groupName=data.source===NEW_SOURCE?(window.GaemiGTPIndustryDisplayNames?.labelFor?.(row.name)||row.name):row.name;
