@@ -3,6 +3,8 @@ import datetime as dt
 import hashlib
 import json
 import sqlite3
+import sys
+sys.path.insert(0, '/opt/gaemigtp-news/app')
 from backend.us_alpaca_public_export import DB, build_feed, alpaca_category, paragraphs
 
 now=dt.datetime.now(dt.timezone.utc)
