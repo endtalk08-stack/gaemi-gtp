@@ -3042,7 +3042,7 @@ test('popular rank routes reuse exact registered sector and theme metadata in bo
  const fixed={schema_version:1,taxonomy_version:'registered',groups:[{sector:'정보기술',industry:'반도체',KR:['005930'],US:['NVDA']},{sector:'산업재',industry:'전기 제품',KR:['229640'],US:[]},{sector:'금융',industry:'금융/렌탈/리스',KR:[],US:['FLD']}]};
  const reads=[];const krEnv={DATA_R2:{get:async key=>{reads.push(key);return {size:3000,json:async()=>key.includes('stock-classifications-v2')?fixed:key.endsWith('kr-company-profiles.json')?krProfile:kr}}}};
  const krRes=await serveKoreanPopularity({request:new Request('https://example.test/broadcast-data/popular/kr'),env:krEnv},async()=>true,now);
- const kd=await krRes.json();assert.equal(krRes.status,200);assert.deepEqual(kd.items[0].themes,['반도체']);assert.deepEqual(kd.items[1].themes,['전기 제품']);assert.equal(kd.items[2].themes,undefined);assert.equal(reads.length,3);
+ const kd=await krRes.json();assert.equal(krRes.status,200);assert.deepEqual(kd.items[0].themes,['반도체']);assert.deepEqual(kd.items[1].themes,['전기 제품']);assert.equal(kd.items[2].themes,undefined);assert.equal(reads.length,4);assert.ok(reads.includes('private/broadcast-popular/kr-company-profiles-v2.json'));
  const syms=['NVDA','FLD','UNKNOWN',...Array.from({length:17},(_,i)=>'TEST'+i)];
  const us={ok:true,market:'us',window:'1m',rank_as_of:at,items:syms.map((symbol,i)=>({rank:i+1,name:symbol,symbol,price:100,change_pct:i,quote_at:at}))};
  const usProfile={version:1,items:{FLD:{name_ko:'폴드 홀딩스',intro:'디지털 자산 관련 서비스를 제공한다.',source_url:'https://example.test/fld',taxonomy_version:'0.1.0-review',sector_id:'digital_assets',sector_label:'디지털자산·블록체인',theme_ids:['bitcoin'],theme_labels:['비트코인']}}};
