@@ -873,11 +873,9 @@ _FEATURED_CAPS = {"loaded": False, "day": None, "caps": {}, "done": set()}
 
 
 def _featured_approved():
-    from backend.providers.sector_map_registry import us_roster
-    groups=us_roster() or _FEATURED_INDUSTRY_STOCKS
-    groups={**groups,"bitcoin_related":_FEATURED_INDUSTRY_STOCKS["bitcoin_related"]}
-    return {symbol: exchange for group in groups.values()
-            for symbol, exchange in group.items()}
+    from backend.providers.sector_map_registry import US_MAP_EXCLUDED_SYMBOLS
+    return {symbol: exchange for group in _FEATURED_INDUSTRY_STOCKS.values()
+            for symbol, exchange in group.items() if symbol not in US_MAP_EXCLUDED_SYMBOLS}
 
 
 def _valid_cap(value):
@@ -1145,11 +1143,18 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
         result["proxy_etf_quotes"]=proxy_snapshot()
         result["sector_etf_header"]=header_snapshot()
     if view == "heatmap":
-        featured = _get_featured_stock_rows(result["items"], resolve_missing=resolve_featured,
-                                            **({"wanted_groups":{**roster,"bitcoin_related":_FEATURED_INDUSTRY_STOCKS["bitcoin_related"]}} if roster else {}))
+        # The visible broadcast map retains the original owner-approved display groups.
+        # The separate registered 11-sector catalog remains available for classification.
+        legacy_featured = _get_featured_stock_rows(result["items"], resolve_missing=resolve_featured)
+        featured = _get_featured_stock_rows(result["items"], wanted_groups=roster) if roster else legacy_featured
         for row in result["items"]:
-            if row.get("key") in featured:
-                row["featured_stocks"] = featured[row["key"]]
+            if row.get("key") in legacy_featured:
+                row["featured_stocks"] = legacy_featured[row["key"]]
+        if roster:
+            existing_keys={row.get("key") for row in result["items"]}
+            for key, stocks in legacy_featured.items():
+                if key not in existing_keys:
+                    result["items"].append({"key":key,"name":key,"stocks":[],"featured_stocks":stocks})
         if roster:
             caps = _featured_caps()
             # Preserve the original Bitcoin related-company widget separately from the eleven-sector master.
@@ -1158,7 +1163,7 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
             if btc is None:
                 btc={"key":"bitcoin_related","name":"비트코인 관련 종목","stocks":[]}
                 result["items"].append(btc)
-            known_btc={r["symbol"]:r for r in btc.get("stocks",[]) + featured.get("bitcoin_related",[]) if isinstance(r,dict) and r.get("symbol") in names}
+            known_btc={r["symbol"]:r for r in btc.get("stocks",[]) + legacy_featured.get("bitcoin_related",[]) if isinstance(r,dict) and r.get("symbol") in names}
             bitcoin_rows=[]
             for symbol,exchange in _FEATURED_INDUSTRY_STOCKS["bitcoin_related"].items():
                 row=dict(known_btc.get(symbol) or {"symbol":symbol,"name":names[symbol],"exchange":exchange})
@@ -1285,27 +1290,9 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
 
 
 def get_us_industry_stock_symbols():
-    """Subscribe the registered heatmap roster plus existing targeted live symbols."""
+    """Restore the original map's existing dedicated quote roster only."""
     _start_featured_cap_refresh()
-    from backend.providers.sector_map_registry import us_roster
-    roster=us_roster()
-    if roster:
-        return {**_TARGETED_LIVE_STOCKS, **_FEATURED_INDUSTRY_STOCKS["bitcoin_related"], **{symbol:exchange for group in roster.values() for symbol,exchange in group.items()}}
-    result = _get_us_industry_map_with_stocks("heatmap", resolve_featured=True)
-    approved = _featured_approved()
-    approved.update(_TARGETED_LIVE_STOCKS)
-    symbols = dict(_TARGETED_LIVE_STOCKS)
-    for sector in result.get("broad_sectors") or result.get("items", []):
-        if not isinstance(sector, dict):
-            continue
-        for stock in sector.get("featured_stocks", []) + sector.get("stocks", []):
-            if not isinstance(stock, dict):
-                continue
-            symbol = str(stock.get("symbol") or "").strip().upper()
-            exchange = str(stock.get("exchange") or "").strip().upper()
-            if SYMBOL.fullmatch(symbol) and approved.get(symbol) == exchange:
-                symbols[symbol] = exchange
-    return symbols
+    return {**_TARGETED_LIVE_STOCKS, **_featured_approved()}
 
 
 def get_us_etf_symbols():
