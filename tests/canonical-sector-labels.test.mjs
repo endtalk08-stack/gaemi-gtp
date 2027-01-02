@@ -34,7 +34,10 @@ assert.deepEqual(idx.lookup('UNKNOWN').sector_labels,['금속·광산']);
 assert.equal(idx.lookup('UNKNOWN').sector_label_provenance[0].source,'registered_business');
 assert.deepEqual(idx.lookup('WNW').sector_labels,['소매']);
 assert.deepEqual(idx.lookup('CDTG').sector_labels,['기계장비']);
-assert.deepEqual(idx.lookup('JEM').sector_labels,[]);
+assert.deepEqual(idx.lookup('JEM').sector_labels,['산업재']);
+assert.deepEqual(idx.lookup('JEM').sector_label_provenance,[{label:'산업재',source:'registered_broad_sector',representative_etf_code:'XLI'}]);
+assert.deepEqual(stockSectorLabels('SPY').sector_labels,[]);
+assert.deepEqual(stockSectorLabels('QQQ').sector_labels,[]);
 assert.deepEqual(idx.lookup('TSLA').sector_labels,['자동차','로봇','리튬·배터리']);
 assert.deepEqual(stockSectorLabels('SOXL').sector_labels,['반도체']);
 assert.deepEqual(stockSectorLabels('COPX').sector_labels,['구리']);
@@ -47,4 +50,5 @@ assert.deepEqual(article.related_classifications.sector_labels,['사이버보안
 assert.deepEqual(article.stock_classifications[0].sector_labels,['구리','금속·광산']);
 assert.equal(article.title,'원문');
 assert.deepEqual(staticRow.related_classifications.sector_labels,[]);
+assert.deepEqual(idx.related(['산업재']).sector_labels,[]); // broad fallback is stock-only
 console.log('canonical sector projection: parity, provenance, unknown, article separation passed');
