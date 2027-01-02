@@ -1,5 +1,6 @@
 {
-  "operation": "deploy",
-  "path": "backend/us_econ_calendar.py",
-  "target": "backend/us_econ_calendar.py"
+  "operation": "run",
+  "path": "ops/do-gateway/activate_beincrypto_source_20270102.py",
+  "request_id": "activatebein20270102",
+  "timeout": 75
 }
