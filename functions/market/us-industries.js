@@ -1,4 +1,5 @@
 import { forwardNewsQuotes } from '../_lib/news-quotes.js';
+import { stockSectorLabels, etfSectorLabel } from '../_lib/canonical-sector-labels.js';
 import { readStockClassifications } from '../_lib/news-stock-classification.js';
 import { STOCK_TAXONOMY } from '../_lib/stock-taxonomy.js';
 import { readKrCompanyRegistry } from '../_lib/kr-company-registry.js';
@@ -47,7 +48,9 @@ async function industryRank(context,market){
     if(!object)return unavailable();
     const data=await object.json(),count=market==='us'?36:33;
     if(data?.ok!==true||data.market!==market||data.source!==NEW_SOURCE||data.sector_count!==count||data.valid_count!==count||!Number.isFinite(Date.parse(data.fetched_at))||!Number.isFinite(data.valid_until_ms)||!Array.isArray(data.items)||!Array.isArray(data.weak_items))return unavailable();
-    return Response.json({...data,stale:data.stale===true||Date.now()>=data.valid_until_ms},{headers:{'Cache-Control':'no-store'}});
+    const registry=await readStockClassifications(context.env);
+    const project=rows=>rows.map(row=>({...row,sector_labels:[etfSectorLabel(row.name)].filter(Boolean),stocks:Array.isArray(row.stocks)?row.stocks.map(stock=>({...stock,...(registry?.sectorLabels(symbolOf(stock))||stockSectorLabels(symbolOf(stock)))})):row.stocks}));
+    return Response.json({...data,items:project(data.items),weak_items:project(data.weak_items),stale:data.stale===true||Date.now()>=data.valid_until_ms},{headers:{'Cache-Control':'no-store'}});
   }catch{return unavailable();}
 }
 export async function onRequestGet(context) {
@@ -70,8 +73,9 @@ export async function onRequestGet(context) {
     for(const row of targets)row.stocks=row.stocks.map(stock=>{
       const registration=fixed?.lookup(symbolOf(stock));
       const labels=registration?{sector:registration.sector,themes:[registration.industry]}:fixed?{}:ownLabels(stock,market,profiles);
-      if(!labels.sector&&!labels.themes?.length)return stock;
-      changed=true;return {...stock,...(labels.sector?{own_sector:labels.sector}:{}),...(labels.themes?.length?{own_themes:labels.themes}:{})};
+      const projection=fixed?.sectorLabels(symbolOf(stock))||stockSectorLabels(symbolOf(stock));
+      if(!labels.sector&&!labels.themes?.length&&!projection.sector_labels.length)return stock;
+      changed=true;return {...stock,...projection,...(labels.sector?{own_sector:labels.sector}:{}),...(labels.themes?.length?{own_themes:labels.themes}:{})};
     });
     if(!changed)return response;
     const headers=new Headers(response.headers);
