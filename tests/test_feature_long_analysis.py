@@ -75,8 +75,9 @@ class FeatureLongTest(unittest.TestCase):
             kr.call_groq(stock,[])
             us.call({"name":"테스트"},"2026-12-24",None)
         prompts=[payload["messages"][0]["content"] for payload in calls]
-        self.assertEqual(prompts[0],kr.PROMPT+kr.FEATURE_TITLE_PROMPT)
-        self.assertEqual(prompts[1:4],[kr.SUMMARY_PROMPT,kr.KEYWORD_PROMPT,kr.PROMPT])
+        suffix=kr._wire_taxonomy_instruction(kr._load_wire_taxonomy(),[])
+        self.assertEqual(prompts[0],kr.PROMPT+kr.FEATURE_TITLE_PROMPT+suffix)
+        self.assertEqual(prompts[1:4],[kr.SUMMARY_PROMPT+suffix,kr.KEYWORD_PROMPT,kr.PROMPT+suffix])
         self.assertIn(kr.FEATURE_TITLE_PROMPT,prompts[4])
         self.assertTrue(all(payload["model"]==kr.MODEL for payload in calls))
 
@@ -268,5 +269,13 @@ class FeatureLongTest(unittest.TestCase):
         self.assertEqual(item["change_pct"],-12)
         self.assertTrue(item["feature_only"])
         self.assertEqual(len(item["lines"]),3)
+
+class ArticleRelatedMetadataTests(unittest.TestCase):
+    def test_canonical_article_tags_without_ticker_affiliation(self):
+        from backend.us_macro_news import article_related_fields
+        fields=article_related_fields({"related_sectors":["정보기술","임의 섹터"],"related_themes":["반도체","없는 업종"]})
+        self.assertEqual(fields["article_related_labels"],["정보기술","반도체"])
+        self.assertEqual(article_related_fields({"related_sectors":[],"related_themes":[]}),{"article_related_labels":[]})
+        self.assertEqual(article_related_fields({"headline_keyword":"반도체","ticker":"NVDA"}),{})
 
 if __name__=="__main__":unittest.main()

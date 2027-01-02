@@ -675,6 +675,14 @@ def _wire_taxonomy_instruction(taxonomy, evidence_rows=()):
             + ("관련 업종명 참고="+",".join(matches)+". " if matches else ""))
 
 
+def article_related_fields(entry, title=""):
+    """Persist only optional AI article labels from the canonical catalog."""
+    if not isinstance(entry, dict) or not any(key in entry for key in ("related_sectors","related_themes")):
+        return {}
+    tags = _wire_classification(entry, title, _load_wire_taxonomy())
+    return {**tags, "article_related_labels":[*tags.get("related_sectors",[]),*tags.get("related_themes",[])]}
+
+
 def _parse_gemini_wire_output(output, expected_ids, *, taxonomy=None, titles=None):
     parsed = json.loads(str(output or "").strip())
     entries = parsed.get("items") if isinstance(parsed, dict) else parsed

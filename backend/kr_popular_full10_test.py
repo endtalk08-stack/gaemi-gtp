@@ -18,6 +18,7 @@ import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
 
+from backend.us_macro_news import _load_wire_taxonomy, _wire_taxonomy_instruction, article_related_fields
 from backend.broadcast_kr_popular import trading_day, market_open as ranking_session_open
 
 KST = ZoneInfo("Asia/Seoul")
@@ -376,9 +377,11 @@ def call_groq(stock, articles, *, keyword_only=False, summary_previous=None, fea
         context["already_summarized"] = summary_previous
     if keyword_only:
         context = {"name": stock["name"], "lines":stock["reply"]["lines"]}
+    prompt=KEYWORD_PROMPT if keyword_only else SUMMARY_PROMPT if summary_previous is not None else PROMPT + (FEATURE_TITLE_PROMPT if feature_only else "")
+    if not keyword_only:prompt+=_wire_taxonomy_instruction(_load_wire_taxonomy(), articles)
     payload = {"model": MODEL, "temperature": 0.2, "reasoning_effort": "low", "max_completion_tokens": 900,
                "response_format": {"type": "json_object"},
-               "messages": [{"role":"system","content":KEYWORD_PROMPT if keyword_only else SUMMARY_PROMPT if summary_previous is not None else PROMPT + (FEATURE_TITLE_PROMPT if feature_only else "")}, {"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
+               "messages": [{"role":"system","content":prompt}, {"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
     req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(payload,ensure_ascii=False).encode(),
         headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","User-Agent":"gaemiGTP-market-ai/1.0"},method="POST")
@@ -600,7 +603,7 @@ def publish_intraday(report, read, save, *, only_rank=None):
         if re.search(r"수익(?:률)?\s*(?:을?\s*)?(?:보장|확정)|높은\s*수익률을?\s*제공|매수(?:를)?\s*추천", " ".join(words), re.I):
             continue
         title = feature_article_title(reply.get("title")) if feature else ""
-        items.append({"id":"kr-popular-intraday-"+started.date().isoformat()+"-"+slot+"-"+str(rank),
+        items.append({**article_related_fields(reply,title),"id":"kr-popular-intraday-"+started.date().isoformat()+"-"+slot+"-"+str(rank),
                       "stock_name":name,"keyword":keyword,"lines":words,"url":refs[0],
                       "published_at":published.isoformat(),"ai_analyzed_at":row.get("called_at") or started.isoformat(),
                       **({"feature_only":True,"change_pct":row["change_pct"]} if feature else {}),

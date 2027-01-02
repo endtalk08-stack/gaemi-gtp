@@ -23,6 +23,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from backend.us_macro_news import _load_wire_taxonomy, _wire_taxonomy_instruction, article_related_fields
 MODEL = "openai/gpt-oss-20b"
 ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 # Read-only smoke test of the exact official speech HTML structure.
@@ -53,7 +54,7 @@ keyword도 반드시 자연스러운 한국어 문구로 작성하라. 영어 �
 발언의 구체적 내용에 직접 근거가 있을 때만, 사실 설명을 마친 뒤 금리·물가·고용·성장 전망이 증시 또는 관련 자산에 미칠 수 있는 영향을 마지막에 자연스러운 기사체로 설명하라. 가능한 영향임을 명확히 하며 양쪽 영향이 있으면 함께 설명하고, 근거가 부족하거나 이미 설명한 내용이면 생략하라. 원문에 없는 사실·수치와 실제 시장 움직임, 발언자가 하지 않은 주장 또는 투자 의견을 만들지 마라.
 인사말, 행사 소개, 반복 문구보다 실제 정책·경제·금융 관련 발언을 우선하라.
 원문에 실질적인 경제·통화·금융 관련 내용이 부족하면 내용을 지어내지 말고 생성하지 마라.
-반드시 lines와 keyword만 포함한 JSON 객체로 응답하라. lines는 본문 문장 문자열을 담는 배열이고, keyword는 배열 바깥에 있는 별도 문자열 필드다.
+반드시 lines와 keyword 및 관련 분류 배열을 포함한 JSON 객체로 응답하라. lines는 본문 문장 문자열을 담는 배열이고, keyword는 배열 바깥에 있는 별도 문자열 필드다.
 형식 예시: {"lines":["원문에서 확인되는 내용에 따라 작성한 완결된 문장."],"keyword":"한국어 문구"}
 키워드를 만들기 어렵다면 keyword는 빈 문자열로 두고, 본문은 반드시 작성하라.
 지정된 JSON 객체 외의 설명이나 마크다운은 출력하지 마라."""
@@ -261,7 +262,7 @@ def summarize(article, *, api_key=None, opener=urllib.request.urlopen):
         "reasoning_effort": "low",
         "response_format": {"type": "json_object"},
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": SYSTEM_PROMPT+_wire_taxonomy_instruction(_load_wire_taxonomy(),[article])},
             {"role": "user", "content": "공식 출처: " + article["url"] +
              "\n원문 제목: " + article.get("title", "") + "\n원문:\n" + body},
         ],
@@ -292,6 +293,7 @@ def summarize(article, *, api_key=None, opener=urllib.request.urlopen):
         raise RuntimeError("groq_invalid_json: " + str(raw_content)[:2000]) from None
     try:
         result = normalize(parsed)
+        result.update(article_related_fields(parsed, article.get("title","")))
     except ValueError as exc:
         diagnostic = json.dumps(parsed, ensure_ascii=False)[:3000]
         raise RuntimeError(str(exc) + ": " + diagnostic) from None
@@ -439,6 +441,7 @@ def build_own_news_item(event, article, result, now):
     summary = "\n\n".join(result["lines"])
     ident = hashlib.sha1(("fed-own:" + article["url"]).encode("utf-8")).hexdigest()[:16]
     return {
+        **{k:result[k] for k in ("related_sectors","related_themes","related_sector_ids","related_theme_ids","taxonomy_version","article_related_labels") if k in result},
         "id": ident, "source": "개미지티피", "category": "연준",
         "title": "", "summary": summary, "article_format": "fed_two_sentence_summary",
         "url": "", "source_url": article["url"],

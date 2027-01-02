@@ -256,7 +256,7 @@ class FedNewsTests(unittest.TestCase):
             payload = json.loads(req.data)
             self.assertEqual(payload["model"], "openai/gpt-oss-20b")
             self.assertEqual(payload["response_format"], {"type": "json_object"})
-            self.assertEqual(payload["messages"][0]["content"], fed.SYSTEM_PROMPT)
+            self.assertEqual(payload["messages"][0]["content"], fed.SYSTEM_PROMPT+fed._wire_taxonomy_instruction(fed._load_wire_taxonomy(),[article]))
             self.assertIn("문장 수를 정하지 말고", fed.SYSTEM_PROMPT)
             self.assertIn("keyword는 배열 바깥에 있는 별도 문자열 필드다", fed.SYSTEM_PROMPT)
             self.assertIn("별도의 뉴스 제목이나 헤드라인은 만들지 마라", fed.SYSTEM_PROMPT)

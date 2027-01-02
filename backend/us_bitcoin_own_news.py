@@ -15,6 +15,7 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from backend.us_macro_news import _load_wire_taxonomy, _wire_taxonomy_instruction, article_related_fields
 RSS_URL = "https://www.theblock.co/rss.xml"
 MODEL = "openai/gpt-oss-20b"
 OBJECT_KEY = "news/stocks/us/BITCOINOWN.json"
@@ -23,7 +24,7 @@ EVERY = dt.timedelta(minutes=5)
 KEEP = dt.timedelta(hours=24)
 PROMPT = """원문에 있는 핵심 사실을 유지하여 자연스러운 한국어 뉴스 기사체로 작성해. 문장 수를 정하지 말고 중요한 사실과 세부 내용, 배경을 필요한 분량으로 충분히 설명해. 같은 내용을 반복하거나 원문에 없는 내용을 지어내지 마. lines 배열에는 완결된 본문 문장을 넣어.
 keyword는 헤드라인에서 기사 전체의 중심 사실을 알 수 있도록 3~6어절 한국어 문구 하나로 요약해. 비트코인 또는 암호화폐와 직접 관련된 핵심 사건을 우선하고 장소·인물 등 주변 정보만 뽑지 마. 행위 주체와 방향, 혐의·전망·확정 등의 상태를 본문과 대조해 그대로 유지해. 수사·범죄 보도는 혐의와 실제 당국 조치(체포·기소·판결)를 구별해 함께 표현하고, 핵심 사건에 관계없는 국적·금액·장소는 생략해 3~6어절로 다듬어. 예: 비트코인 사기 혐의 용의자 체포."""
-SCHEMA = {"name":"bitcoin_news_test","strict":True,"schema":{"type":"object","additionalProperties":False,"required":["items"],"properties":{"items":{"type":"array","items":{"type":"object","additionalProperties":False,"required":["id","lines","keyword"],"properties":{"id":{"type":"integer"},"lines":{"type":"array","items":{"type":"string"}},"keyword":{"type":"string"}}}}}}}
+SCHEMA = {"name":"bitcoin_news_test","strict":True,"schema":{"type":"object","additionalProperties":False,"required":["items"],"properties":{"items":{"type":"array","items":{"type":"object","additionalProperties":False,"required":["id","lines","keyword","related_sectors","related_themes"],"properties":{"id":{"type":"integer"},"lines":{"type":"array","items":{"type":"string"}},"keyword":{"type":"string"},"related_sectors":{"type":"array","items":{"type":"string"}},"related_themes":{"type":"array","items":{"type":"string"}}}}}}}}
 
 def clean(value):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(value or "")))).strip()
@@ -70,7 +71,7 @@ def ask_groq(rows):
         raise RuntimeError("groq_key_missing")
     payload={"model":MODEL,"temperature":0.2,"reasoning_effort":"low","max_completion_tokens":2200,
              "response_format":{"type":"json_schema","json_schema":SCHEMA},
-             "messages":[{"role":"system","content":PROMPT},{"role":"user","content":json.dumps({"items":[{"id":i+1,"title":r["title"],"body":r["body"]} for i,r in enumerate(rows)]},ensure_ascii=False)}]}
+             "messages":[{"role":"system","content":PROMPT+_wire_taxonomy_instruction(_load_wire_taxonomy(),rows)},{"role":"user","content":json.dumps({"items":[{"id":i+1,"title":r["title"],"body":r["body"]} for i,r in enumerate(rows)]},ensure_ascii=False)}]}
     request=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload,ensure_ascii=False).encode(),
         headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","User-Agent":"gaemiGTP-market-ai/1.0"},method="POST")
     with urllib.request.urlopen(request,timeout=20) as response:
@@ -88,7 +89,7 @@ def build_item(article, output, now):
     summary="\n\n".join(clean(line) for line in lines)
     if len(summary)>900 or len(keyword)>80:
         return None
-    return {"id":article["id"],"source":"개미지티피","provider":"The Block","category":"시장",
+    return {**article_related_fields(output,article.get("title","")),"id":article["id"],"source":"개미지티피","provider":"The Block","category":"시장",
             "article_format":"bitcoin_two_sentence_summary","title":"","summary":summary,
             "source_url":article["url"],"url":article["url"],"published_at":article["published_at"],
             "ai_analyzed_at":now.isoformat(),"tickers":[],"issues":[keyword],"keyword":keyword,"markets":["비트코인"]}

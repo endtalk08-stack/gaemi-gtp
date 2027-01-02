@@ -11,6 +11,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from backend.us_macro_news import _load_wire_taxonomy, _wire_taxonomy_instruction, article_related_fields
 from backend.kr_popular_full10_test import KST, MODEL, PROMPT, FEATURE_TITLE_PROMPT, clean, stamp, sources, storage_environment, private_upload, feature_article_lines, feature_article_title
 from backend.us_news_shared import news_item, merge_news, read_r2_json, upload_json, us_trading_day
 from backend.us_popular_surge import profiles, session_day
@@ -127,7 +128,7 @@ def project(row,day,at):
         if title is None or any(w is None for w in words):return None
         if row.get("etf",{}).get("leverage",0)<0 and not any(re.search(r"매수|순유입|자금\s*유입",str(p.get("title",""))) for p in refs):
             words=[re.sub(r"으며\.$","다.",_INVALID_INVERSE_CAUSE.sub(".",w)) if _INVALID_INVERSE_CAUSE.search(w) else w for w in words]
-    return {"id":f"us-popular-close-{day}-{ticker}","ticker":ticker,"stock_name":row["name"],"keyword":keyword,"lines":[same_grade_fix(w) for w in words],"sources":refs,"published_at":at.isoformat(),"ai_analyzed_at":row["called_at"],"company_intro":row.get("company_intro",""),"related_members":related,**({"feature_only":True,"change_pct":row["change_pct"]} if feature else {}),**({"title":title} if title else {})}
+    return {**article_related_fields(reply,title),"id":f"us-popular-close-{day}-{ticker}","ticker":ticker,"stock_name":row["name"],"keyword":keyword,"lines":[same_grade_fix(w) for w in words],"sources":refs,"published_at":at.isoformat(),"ai_analyzed_at":row["called_at"],"company_intro":row.get("company_intro",""),"related_members":related,**({"feature_only":True,"change_pct":row["change_pct"]} if feature else {}),**({"title":title} if title else {})}
 def publish(row,day,now,read=read_r2_json,write=upload_json):
     item=project(row,day,now)
     if not item:return False
@@ -139,6 +140,7 @@ def call(context,day,etf):
     prompt=PROMPT+FEATURE_TITLE_PROMPT+"\n미국 현지 거래일 "+day+"의 관측시점으로 분석해. 입력한 실제 미국 종목 또는 ETF의 방향이며 다른 시장의 등락과 혼동하지 마. 기사 시각과 내용을 함께 읽고 실제 원인을 설명해. 신용등급 변경 보도의 이전과 이후 등급이 동일하다고 적혀 있으면 등급을 나열하지 말고 기사에 나온 강등·상향 사실만 표현해. JSON 형태: {kind: news 또는 skip, title, headline_keyword, lines: 필요한 분량의 문장 배열, source_ids: 기사 번호 배열, related_tickers: ETF 관련 티커 배열(있을 때)}."
     prompt+="\n모든 종목·ETF의 현재 관측 등락률은 observed_change_pct, 가격은 observed_price를 기준으로 한다. 기사에 적힌 이전 시점 등락률·가격을 현재 값으로 쓰지 않는다. 출처의 과거 수치가 원인 설명에 필요하면 보도 시점 또는 과거라는 점을 명시한다. 다른 종목이나 실적 수치는 원문 그대로 유지한다."
     if etf:prompt+=ETF_PROMPT+"\n인버스 ETF 등락은 기초지수 일일 수익률의 반대 배수 추종 구조로 설명하며 투자자가 매수한 결과라고 단정하지 않는다. 실제 자금 유입·매수 자료가 확인된 경우만 별도로 설명한다."
+    prompt+=_wire_taxonomy_instruction(_load_wire_taxonomy(), context.get("sources",context.get("articles",[])))
     payload={"model":MODEL,"temperature":0.2,"reasoning_effort":"low","max_completion_tokens":900,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":prompt},{"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
     req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+os.environ["GROQ_API_KEY"],"Content-Type":"application/json","User-Agent":"gaemiGTP-market-ai/1.0"},method="POST")
     with urllib.request.urlopen(req,timeout=40) as r:
