@@ -144,6 +144,7 @@
     index=((index%rows.length)+rows.length)%rows.length;
     const row=rows[index];
     box.replaceChildren(renderGroup(row,data));paintSectorNews();
+    window.dispatchEvent(new CustomEvent('gaemi:industry-rank-direction',{detail:{direction:row.direction,rank:row.displayRank,market}}));
   }
   function renderGroup(row,data){
     const wrap=el('div','gswr-group');wrap.dataset.direction=row.direction;
@@ -287,5 +288,6 @@
   }
   document.addEventListener('visibilitychange',syncSectorNews);
   window.GaemiGTPRisingSectorWidget={mount,parse,renderSnapshot,
+    currentDirection:()=>card?.isConnected&&card.dataset.gswrFolded!=='true'&&card.getClientRects().length?card.querySelector('.gswr-group')?.dataset.direction||null:null,
     peekRank:selected=>cache[selected],rankPolling:selected=>Boolean(market===selected&&loadTimer&&card?.isConnected&&card.dataset.gswrFolded!=='true'&&card.getClientRects().length)};
 })();
