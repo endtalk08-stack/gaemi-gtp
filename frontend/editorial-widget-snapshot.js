@@ -9,7 +9,7 @@
   "/css/app.css?v=20261216-chat-play-v1",
   "/shell/center-chat/widget-dock/widget-dock.css?v=20261220-center-drag-v1-before-today-layout-market-columns-nasdaq-two-rows-shell-lines-dark-surfaces-narrow-column-broadcast-latest-market-keyword-rising-sector-v9-side-spacing-nasdaq-news-v6-bottom-stack-own-stock-taxonomy-v1-sector-group-spacing-v1-weak-roll-v1",
   "/widgets/trading-value/trading-value.css?v=20261220-shared-rank-card-v1-right-uses-turnover-height-market-keyword-16px-trading-age-broadcast-only-v3",
-  "/widgets/kr-popular/kr-popular.css?v=18-side-spacing-us-company-news-v9-top-padding-one-line-v1",
+  "/widgets/kr-popular/kr-popular.css?v=18-side-spacing-us-company-news-v9-top-padding-article-second-row-v2",
   "/shell/left-market-sidebar/market-sidebar.css?v=20261217-industry-navy-down-v1",
   "/shell/right-panel/right-panel.css?v=20261202-equal-sidebar-width-v1",
   "/widgets/schedule/schedule.css?v=20261219-head-theme-v1-indicator-pair-v1",
@@ -18,7 +18,7 @@
   "/shell/center-chat/news-feed.css?v=20261221-latest-gap-v1-fm-article-v1-taxonomy-left-voice-picker-no-home-latest-bottom-composer-broadcast-header-32px-v1-align-controls-v1-home-vertical-center-v1-gaemi-decor-pages-v2-bent-blink-broadcast-gaemi-v1-sides40-v1-site-gaemi-fm-tabs-v2-transparent-clean-controls-v2-chat-peek-v1-keyword-head-v1-home-center-v2-no-top-play-v1-bottom-play-v1-left-play-v1-home-bottom-caption-v1-article-title-chips-v1-same-tag-text-v1-header-lines-clean-v1-floating-topics-preview-v1-20261228-center-typography-lower-v4-home-play-taxonomy-v1-home-taxonomy-removed-v1-mobile-centered-v1-clip-old-topic-v1-home-gaemi-all-news-v1"
 ];
  const scripts={
-  popular:['/js/industry-display-labels.js?v=20270102-unified-sector-v1-unified-sector-v1','/shell/left-market-sidebar/stock-marks.js?v=20261022-visible-logos-v2','/js/ticker-marks.js?v=20261220-ta-premarket-caption-v1-foreign-label-v2-market-aliases','/widgets/kr-popular/kr-popular.js?v=recording-full-card-v1-latest-mixed-v1-neutral-status-v1-unified-sector-v1-one-line-v1'],
+  popular:['/js/industry-display-labels.js?v=20270102-unified-sector-v1-unified-sector-v1','/shell/left-market-sidebar/stock-marks.js?v=20261022-visible-logos-v2','/js/ticker-marks.js?v=20261220-ta-premarket-caption-v1-foreign-label-v2-market-aliases','/widgets/kr-popular/kr-popular.js?v=recording-full-card-v1-latest-mixed-v1-neutral-status-v1-unified-sector-v1-article-second-row-v2'],
   sector:['/js/industry-display-labels.js?v=20270102-common-display-v1-unified-sector-v1','/widgets/industry/rising-sector-widget.js?v=20270102-industry-rank-v1-common-display-v1-unified-sector-v1'],
   schedule:['/widgets/schedule/schedule.js?v=recording-schedule-full-v2'],
   topics:['/js/industry-display-labels.js?v=20270102-unified-sector-v1-unified-sector-v1','/shell/center-chat/home-topics.js?v=recording-topic-rank-v1-unified-sector-v1','/widgets/industry/industry-widget.js?v=recording-topic-rank-v1-unified-sector-v1']
