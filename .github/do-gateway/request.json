@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"backend/data/sector_map_representatives_v2.json","target":"backend/data/sector_map_representatives_v2.json"}
