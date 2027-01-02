@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/compare_existing_news_titles_20270102.py",
-  "request_id": "existingtitleaudit20270102",
-  "timeout": 30
+  "path": "ops/do-gateway/test_headline_rule_20270102.py",
+  "request_id": "headlineruletest20270102",
+  "timeout": 180
 }
