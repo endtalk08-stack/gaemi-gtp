@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/tokenpost_original_link_type_probe_20270102.py",
-  "request_id": "tokenpostlinktype20270102",
-  "timeout": 35
+  "operation": "deploy",
+  "path": "backend/us_beincrypto_ko.py",
+  "target": "backend/us_beincrypto_ko.py"
 }
