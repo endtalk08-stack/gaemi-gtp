@@ -2867,6 +2867,10 @@ test('broadcast US popularity uses verified 1–20 rank, exact own tags and arti
  const first=list.firstElementChild;
  assert.equal(d.querySelector('[data-kr-popular-title]').textContent,'인기종목');
  assert.deepEqual([...first.querySelector('.kr-popular__left-group').children].map(n=>n.textContent),['1위','FIX0회사0','+2.25%']);
+ const css=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
+ assert.match(css,/\.gtv\.kr-popular--typography\.kr-popular--us-news\.kr-popular--us-popular-rank #krPopularRows > \.market-stock-row :is\(\.market-stock-name,\.kr-popular__rate\)\s*\{\s*font-size:var\(--popular-quote-font\)!important;line-height:var\(--popular-quote-line\)!important;\s*font-weight:var\(--gtp-quote-weight,700\)!important;letter-spacing:-\.3px/);
+ assert.match(css,/--popular-quote-font:var\(--gtp-quote-size,16px\);--popular-quote-line:20px/);
+ assert.match(css,/--popular-quote-font:21px;--popular-quote-line:24px/);
  assert.equal(first.querySelector('.kr-popular__taxonomy-sector').textContent,'금융');
  assert.equal(first.querySelector('.kr-popular__taxonomy-themes').textContent,'주요 은행');
  assert.deepEqual([...first.querySelector('.kr-popular__article-track').children].map(n=>n.className),['kr-popular__taxonomy','market-stock-issue kr-popular__issue','kr-popular__article-age']);
