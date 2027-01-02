@@ -278,7 +278,7 @@
   /* The percent column has one right edge across every rank, independent of
      issuer name length or signs/digits. Keep article text in the existing flow. */
   display:inline-grid;grid-template-columns:2.1em minmax(0,1fr) 4.9em;
-  font-size:var(--popular-quote-font);width:clamp(225px,60cqi,304px);max-width:100%;
+  font-size:var(--popular-quote-font);width:clamp(260px,66cqi,304px);max-width:100%;
   column-gap:4px;align-items:baseline;vertical-align:baseline;box-sizing:border-box;margin-right:6px;
 }
 
@@ -316,48 +316,47 @@
 .gtv.kr-popular--us-popular-rank #krPopularRows .kr-popular__rate[data-direction="down"]{color:var(--gtp-market-down,#ef5350)}
 .gtv.kr-popular--us-popular-rank #krPopularRows .kr-popular__taxonomy-themes:not([hidden]){margin-left:0}
 
-/* US popularity: one horizontal row, with unchanged list fill/gap and type.
-   Keep the quote aligned. A long right-hand article remains complete and
-   horizontally scrollable instead of wrapping or shrinking the text. */
+/* US popularity: the stock/quote/sector remain on the first row.
+   The related title and its time occupy their own single justified line. */
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__first-line{
   display:flex;align-items:center;justify-content:space-between;gap:6px;
   min-width:0;min-height:var(--popular-quote-line);white-space:nowrap;
 }
-.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__first-line:has(.kr-popular__related-news:not([hidden])){
-  min-height:calc(2 * var(--popular-quote-line));
-}
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__first-line .kr-popular__left-group{
-  flex:0 0 clamp(225px,60cqi,304px);margin:0;
+  flex:0 0 clamp(260px,66cqi,304px);margin:0;
 }
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__article-viewport{
-  display:flex;flex:1 1 0;min-width:0;align-items:center;overflow-x:auto;
-  overflow-y:hidden;scrollbar-width:none;white-space:nowrap;
+  display:flex;flex:1 1 0;min-width:0;justify-content:flex-end;align-items:center;white-space:nowrap;
 }
-.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__article-viewport::-webkit-scrollbar{display:none}
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__article-track{
-  display:inline-flex;flex:0 0 auto;align-items:baseline;gap:6px;
-  width:max-content;margin-inline-start:auto;white-space:nowrap;
+  display:inline-flex;min-width:0;max-width:100%;align-items:baseline;white-space:nowrap;
 }
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__taxonomy:not([hidden]){
   display:inline-flex;width:auto;height:auto;min-height:0;contain:none;
-  margin:0;padding:0;white-space:nowrap;overflow:visible;flex:none;
+  margin:0;padding:0;white-space:nowrap;overflow:hidden;min-width:0;
 }
-.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__taxonomy-themes{white-space:nowrap;overflow:visible}
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__taxonomy-themes{
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__related-news{
-  display:inline-flex;align-items:baseline;gap:6px;flex:none;width:auto;
-  min-width:0;white-space:nowrap;text-align:left;
+  display:flex;align-items:baseline;justify-content:space-between;gap:6px;
+  width:100%;min-width:0;min-height:var(--popular-quote-line);white-space:nowrap;text-align:left;
 }
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__related-news[hidden]{display:none!important}
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__related-news .kr-popular__issue:not([hidden]){
-  width:auto;flex:none;white-space:nowrap!important;overflow-wrap:normal;
+  display:block!important;flex:1 1 auto;width:auto;min-width:0;white-space:nowrap!important;overflow-wrap:normal;
+  overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;
 }
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__related-news .kr-popular__issue::-webkit-scrollbar{display:none}
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__related-news .kr-popular__issue:not([hidden])::before{
   content:none;display:none;margin:0;
 }
-.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__article-age{margin:0;flex:none}
+.gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__related-news .kr-popular__article-age{
+  margin:0;flex:0 0 auto;text-align:right;
+}
 @container kr-popular (max-width:380px){
   .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__first-line .kr-popular__left-group{
-    width:clamp(190px,62cqi,235px);flex-basis:clamp(190px,62cqi,235px);
+    width:clamp(190px,70cqi,256px);flex-basis:clamp(190px,70cqi,256px);
     grid-template-columns:1.8em minmax(0,1fr) 4.6em;
   }
 }
