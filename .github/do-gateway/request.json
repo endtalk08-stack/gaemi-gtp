@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/preflight_kr_hts_sample_quotes_20270102.py","request_id":"preflight_kr_sample_quotes_20270102_1440","timeout":60}
+{"operation":"deploy","path":"backend/data/kr_hts_cap30_presentation_20270102.json","target":"backend/data/kr_hts_cap30_presentation_20270102.json"}
