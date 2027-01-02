@@ -48,8 +48,9 @@ async function industryRank(context,market){
     if(!object)return unavailable();
     const data=await object.json(),count=market==='us'?36:33;
     if(data?.ok!==true||data.market!==market||data.source!==NEW_SOURCE||data.sector_count!==count||data.valid_count!==count||!Number.isFinite(Date.parse(data.fetched_at))||!Number.isFinite(data.valid_until_ms)||!Array.isArray(data.items)||!Array.isArray(data.weak_items))return unavailable();
-    const registry=await readStockClassifications(context.env);
-    const project=rows=>rows.map(row=>({...row,sector_labels:[etfSectorLabel(row.name)].filter(Boolean),stocks:Array.isArray(row.stocks)?row.stocks.map(stock=>({...stock,...(registry?.sectorLabels(symbolOf(stock))||stockSectorLabels(symbolOf(stock)))})):row.stocks}));
+    // The verified rank snapshot already supplies each holding's registered industry.
+    // No extra R2 read is needed; exact holdings and label vocabulary are bundled.
+    const project=rows=>rows.map(row=>({...row,sector_labels:[etfSectorLabel(row.name)].filter(Boolean),stocks:Array.isArray(row.stocks)?row.stocks.map(stock=>({...stock,...stockSectorLabels(symbolOf(stock),stock.own_themes?.[0]?{industry:stock.own_themes[0]}:null)})):row.stocks}));
     return Response.json({...data,items:project(data.items),weak_items:project(data.weak_items),stale:data.stale===true||Date.now()>=data.valid_until_ms},{headers:{'Cache-Control':'no-store'}});
   }catch{return unavailable();}
 }
@@ -73,9 +74,8 @@ export async function onRequestGet(context) {
     for(const row of targets)row.stocks=row.stocks.map(stock=>{
       const registration=fixed?.lookup(symbolOf(stock));
       const labels=registration?{sector:registration.sector,themes:[registration.industry]}:fixed?{}:ownLabels(stock,market,profiles);
-      const projection=fixed?.sectorLabels(symbolOf(stock))||stockSectorLabels(symbolOf(stock));
-      if(!labels.sector&&!labels.themes?.length&&!projection.sector_labels.length)return stock;
-      changed=true;return {...stock,...projection,...(labels.sector?{own_sector:labels.sector}:{}),...(labels.themes?.length?{own_themes:labels.themes}:{})};
+      if(!labels.sector&&!labels.themes?.length)return stock;
+      changed=true;return {...stock,...(labels.sector?{own_sector:labels.sector}:{}),...(labels.themes?.length?{own_themes:labels.themes}:{})};
     });
     if(!changed)return response;
     const headers=new Headers(response.headers);
