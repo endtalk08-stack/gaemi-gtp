@@ -34,7 +34,7 @@
   // sole adapters, so grouping never creates a second subscription or changes
   // saved positions in the news or recording workspaces.
   const MARKET_GROUPS = Object.freeze({
-    'us-10y': ['us-10y','us-2y'],
+    'us-10y': ['us-2y','us-10y'],
     qqq: ['qqq','spy','dia'],
     usdkrw: ['dollar-index','usdkrw'],
     'kospi-index': ['kospi-index','kosdaq-index','night-futures']
