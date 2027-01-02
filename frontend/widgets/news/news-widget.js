@@ -731,12 +731,11 @@
     // company classifications must never appear as the article's subject.
     const labels=kind=>item.related_classifications?articleTaxonomyLabels(item,kind):[];
     const ref=replayRef(item);
+    // No literal whitespace between metadata / identity / title: justified
+    // text would stretch those spaces in addition to the fixed CSS margins.
     const row=`<button type="button" class="gnw-item${item.ai?' gnw-ai-item':''}" data-gnw-open="${escape(item.id)}" data-gnw-ref="${escape(ref)}">
       <div class="gnw-list-row"><div class="gnw-list-heading">
-        ${time?`<time class="gnw-list-time">${escape(time)}</time>`:''}
-        ${category?` <span class="gnw-list-category">${escape(category==='속보'?'외신':category)}</span>`:''}
-        ${listMark(identity)}
-        <span class="gnw-title">${escape(title)}</span>
+        ${time?`<time class="gnw-list-time">${escape(time)}</time>`:''}${category?`<span class="gnw-list-category">${escape(category==='속보'?'외신':category)}</span>`:''}${listMark(identity)}<span class="gnw-title">${escape(title)}</span>
         ${SINGLE_SECTOR?articleSectorLabels(item).map(label=>` <span class="gnw-list-industry">${escape(label)}</span>`).join(''):labels('sector').map(label=>` <span class="gnw-list-sector">${escape(label)}</span>`).join('')+labels('industry').map(label=>` <span class="gnw-list-industry">${escape(label)}</span>`).join('')}
       </div></div></button>`;
     return row;

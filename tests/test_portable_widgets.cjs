@@ -2962,6 +2962,8 @@ test('US rising sector accepts only its own dated upward sector analysis, never 
   assert.equal(block.previousElementSibling.className,'gswr-sector-line');assert.equal(block.nextElementSibling.className,'gswr-stocks');
   assert.deepEqual([...block.querySelectorAll('.gswr-sector-news-text')].map(x=>x.textContent),['유가 상승과 공급 우려']);
   assert.equal(block.querySelectorAll('.gswr-sector-news-check').length,1);
+  assert.equal(block.querySelector('.gswr-sector-news-age').textContent,'방금');
+  assert.equal(block.querySelector('.gswr-sector-news-age').dateTime,articles[7].published_at);
   assert.equal(card.querySelectorAll('.gswr-stock-issue').length,0);
   const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
   assert.match(css,/\.gswr-sector-line \{[^}]*margin-top:clamp\(10px,1\.5vh,18px\)/);
@@ -4106,10 +4108,13 @@ test('broadcast sector and popularity use compact content-sized ranks with the s
  const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
  assert.match(css,/\.central-widget-card--rising-sector:not\(\[data-gswr-folded="true"\]\)\{\s*height:auto;min-height:0;align-self:start;\s*--gswr-compact-font:var\(--gtp-quote-size,16px\)/);
  assert.match(css,/--gswr-compact-font:21px;--gswr-compact-line:24px/);
- assert.match(css,/\.gswr-group\{\s*display:grid;grid-template-columns:max-content minmax\(0,1fr\);gap:8px/);
- assert.match(css,/\.gswr-strong\{\s*grid-row:1;grid-column:1/);
- assert.match(css,/\.gswr-rank-line\{\s*grid-row:1;grid-column:2/);
- assert.match(css,/\.gswr-sector-line\{\s*grid-column:1\/-1;display:grid;grid-template-columns:minmax\(0,1fr\) max-content/);
+ assert.match(css,/\.gswr-group\{\s*display:grid;grid-template-columns:minmax\(0,1fr\) max-content max-content minmax\(0,1fr\);gap:8px/);
+ assert.match(css,/\.gswr-strong\{\s*grid-row:1;grid-column:2;text-align:center/);
+ assert.match(css,/\.gswr-rank-line\{\s*grid-row:1;grid-column:3;justify-content:center/);
+ assert.match(css,/\.gswr-sector-line\{\s*grid-column:1\/-1;display:flex;justify-content:center/);
  assert.match(css,/\.gswr-sector-news:not\(\[hidden\]\) \+ \.gswr-stocks\{\s*grid-column:1\/-1;margin-top:0;gap:8px/);
  assert.match(css,/\[data-broadcast-market-layout\] \.central-widget-card--rising-sector \.gswr-stock-taxonomy\{display:none\}/);
+ assert.match(css,/\.gswr-sector-news\[hidden\]\{\s*display:grid!important;visibility:hidden/);
+ assert.match(css,/\.gswr-sector-news-line\{\s*min-height:var\(--gswr-compact-line\);justify-content:space-between/);
+ assert.match(css,/\.gswr-sector-news-age\{\s*display:inline;flex:0 0 auto/);
 });
