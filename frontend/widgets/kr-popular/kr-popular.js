@@ -198,7 +198,7 @@
         const firstLine=document.createElement('div');firstLine.className='kr-popular__first-line';
         const viewport=document.createElement('span');viewport.className='kr-popular__article-viewport';
         const track=document.createElement('span');track.className='kr-popular__article-track';track.append(issue,taxonomy);viewport.append(track);
-        firstLine.append(left,viewport,age);
+        firstLine.append(age,left,viewport);
         headline.append(firstLine);content.append(headline);row.append(content);
         parts={ticker,name,category,age,issue,taxonomy,taxonomySector,taxonomyThemes};rowParts.set(row,parts);
       }
