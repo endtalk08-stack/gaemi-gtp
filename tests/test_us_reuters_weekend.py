@@ -109,7 +109,9 @@ class ReutersWeekendTest(unittest.TestCase):
         self.assertEqual(r.classify_generated(missing,{"headline":"월가 하락 마감"}),"needs_editorial_review")
         self.assertEqual(missing["category"],"지수")
         declined={**x,"publish":False}
-        self.assertEqual(r.classify_generated(declined,{"headline":"월가 하락 마감"}),"rejected")
+        self.assertEqual(r.classify_generated(declined,{"headline":"월가 하락 마감"}),"private_ready")
+        declined_stock={**declined,"publish":False}
+        self.assertEqual(r.classify_generated(declined_stock,{"headline":"애플 신제품 공개"}),"rejected")
 
     def test_prompt_no_longer_requests_main_or_subcategory(self):
         self.assertNotIn('"main_category":',r.PROMPT)
@@ -269,3 +271,22 @@ class ReutersWeekendTest(unittest.TestCase):
             self.assertEqual((x["main_category"],x["category"]),pair)
         for title in ["제트블루 항공기, 앞바퀴 접힌 채 플로리다에 착륙","미국 야구팀, 홈경기 승리","신제품 가격 전쟁 시작","뉴욕 공항 승객 대피"]:
             self.assertIsNone(r.classify_reuters({"headline":title,"body":"관련 없는 일반 기사 내용."}),title)
+
+    def test_verified_market_article_not_vetoed_by_model_and_retry_once(self):
+        headline="미국·이스라엘, 10개월째 전쟁 대폭 격화 속 이란 공습"
+        inp={"headline":headline,"body":"미국과 이스라엘이 이란에 대한 군사행동을 재개했다.","tickers":[]}
+        x={"publish":False,"title":"미국·이스라엘 이란 공격 재개","keyword":"이란 공격 재개","lines":["미국과 이스라엘이 이란에 대한 군사행동을 재개했다."]}
+        self.assertEqual(r.classify_generated(x,inp),"private_ready")
+        self.assertEqual((x["main_category"],x["category"]),("시장","국제"))
+        self.assertTrue(x["publish"])
+        self.assertEqual(r.classify_generated({"publish":False,"lines":[]},inp),"needs_editorial_review")
+        now=time.time();db=p.connect_db(":memory:")
+        for ident,title,body,age in [("market",headline,inp["body"],60),("old",headline,inp["body"],21601),("empty",headline,"",60),("unknown","무관한 기사","일반 내용",60)]:
+            db.execute("INSERT INTO news(id,title,created,status,input) VALUES(?,?,?,?,?)",(ident,title,now-age,"rejected",json.dumps({"headline":title,"body":body,"tickers":[]})))
+        db.commit();stats=Counter();r.requeue_verified_market_rejections(db,now,{},stats)
+        self.assertEqual(stats["market_relevance_requeued"],1)
+        self.assertEqual(db.execute("SELECT status FROM news WHERE id='market'").fetchone()[0],"queued")
+        db.execute("UPDATE news SET status='rejected' WHERE id='market'");db.commit()
+        r.requeue_verified_market_rejections(db,now,{},stats)
+        self.assertEqual(stats["market_relevance_requeued"],1)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM news WHERE status='queued'").fetchone()[0],0)
