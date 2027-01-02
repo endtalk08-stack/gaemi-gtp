@@ -60,6 +60,9 @@ export async function serveKoreanPopularity({ request, env }, authorize = author
     const saved = krPopularCompanyMetadata(name);
     const profile = saved.related_sectors?.length ? saved : registry.get(name);
     const symbol=saved.tickers?.[0]||profile?.tickers?.[0];
+    // Existing exact issuer registry supplies the mark/news identity; unknown
+    // names stay visible without inventing a ticker.
+    if(typeof symbol==='string'&&/^[0-9][A-Z0-9]{5}$/.test(symbol)) item.symbol=symbol;
     const registration=fixed?.lookup(symbol);
     Object.assign(item,fixed?.sectorLabels(symbol)||stockSectorLabels(symbol));
     const sector = fixed?registration?.sector:profile?.related_sectors?.[0];

@@ -200,7 +200,7 @@
   // registered ticker. Never use article taxonomy for a company's own tags.
   function attachPopularStockNews(data,now=Date.now()){
     if(!Array.isArray(data?.items))return data;
-    const wanted=new Set(data.items.map(r=>symbolOf(r.symbol)));
+    const wanted=new Set(data.items.map(r=>symbolOf(r.symbol)).filter(Boolean));
     const found=new Map();
     for(const row of getItems().sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at))){
       const at=Date.parse(row.published_at),title=typeof row.title==='string'?row.title.trim():'';
