@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/pause_beincrypto_publication_review_20270102.py",
-  "request_id": "beinreviewhold20270102",
-  "timeout": 30
+  "path": "ops/do-gateway/purge_new_beincrypto_news_20270102.py",
+  "request_id": "beinpurge20270102",
+  "timeout": 45
 }
