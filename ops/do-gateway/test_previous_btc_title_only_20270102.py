@@ -3,7 +3,7 @@ import json,os,sys,urllib.request,urllib.error
 sys.path.insert(0,"/opt/gaemigtp-news/app")
 from backend import us_beincrypto_ko as b, us_alpaca_private as a
 original="비트코인 ETF 매도 75% 감소…반등 올까?"
-rule="제목은 8어절 이하로 작성한다."
+rule="제목은 기사 핵심 사실만 8어절 이하의 사실 전달형으로 작성한다."
 payload={"model":b.MODEL,"messages":[{"role":"system","content":rule},{"role":"user","content":original}],"max_completion_tokens":256,"temperature":0.2,"reasoning_effort":"low","stream":False}
 try:
     req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+os.environ["GROQ_API_KEY"].strip(),"Content-Type":"application/json","User-Agent":a.UA},method="POST")
