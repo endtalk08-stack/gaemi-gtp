@@ -360,3 +360,9 @@
     grid-template-columns:1.8em minmax(0,1fr) 4.6em;
   }
 }
+
+/* The popularity rank always has its natural left-sidebar spacing, even
+   if the owner moves it to the right sidebar or the center dock. */
+.gtv.kr-popular--typography.kr-popular--us-news.kr-popular--us-popular-rank #krPopularRows{
+  gap:8px;padding:8px 12px 8px;align-content:start;min-height:0;
+}

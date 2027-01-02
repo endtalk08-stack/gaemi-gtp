@@ -149,6 +149,9 @@
     const list=host?.querySelector('.kr-popular__rows');
     if(!list)return;
     const clear=()=>list.style.removeProperty('--us-news-fill-height');
+    // Actual popularity rows always use their natural spacing. The legacy
+    // news-only cards may still fill the right sidebar when used separately.
+    if(host.classList.contains('kr-popular--us-popular-rank')){clear();return;}
     const panel=host.closest('#rightPanelContent');
     if(!grouped(host)||!panel||host.classList.contains('kr-popular--us-news-expanded')||!host.classList.contains('kr-popular--us-news')||list.hidden||list.children.length<2){clear();return;}
     const card=host.closest('[data-central-widget-id="kr-popular"]')||host;

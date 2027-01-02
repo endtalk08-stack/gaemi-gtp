@@ -2885,8 +2885,10 @@ test('broadcast US popularity uses verified 1–20 rank, exact own tags and arti
  assert.equal(first.querySelector('.kr-popular__related-news').hidden,false);
  assert.equal(first.querySelector('.kr-popular__issue').textContent,'실제 기사 제목');assert.equal(first.querySelector('.kr-popular__article-age').textContent,'1분전');
  assert.equal(list.children[1].querySelector('.kr-popular__issue').hidden,true);assert.equal(list.children[1].querySelector('.kr-popular__related-news').hidden,true);
- assert.equal(list.style.getPropertyValue('--us-news-fill-height'),'146px');
- panelHeight=1000;w.dispatchEvent(new w.Event('resize'));assert.equal(list.style.getPropertyValue('--us-news-fill-height'),'596px');
+ assert.equal(list.style.getPropertyValue('--us-news-fill-height'),'');
+ list.style.setProperty('--us-news-fill-height','596px');
+ panelHeight=1000;w.dispatchEvent(new w.Event('resize'));assert.equal(list.style.getPropertyValue('--us-news-fill-height'),'');
+ assert.match(css,/kr-popular--us-popular-rank #krPopularRows\{\s*gap:8px;padding:8px 12px 8px;align-content:start;min-height:0/);
  tick('in');tick('in');assert.deepEqual(ranks(),Array.from({length:10},(_,i)=>i+1));assert.equal(animations,0);
  direction='down';w.dispatchEvent(new w.CustomEvent('gaemi:industry-rank-direction',{detail:{direction}}));assert.deepEqual(ranks(),Array.from({length:10},(_,i)=>i+11));assert.equal(animations,10);
  tick('in');tick('in');assert.equal(animations,10);assert.equal(calls,1);
@@ -4097,4 +4099,17 @@ test('unified broadcast sector tags use projected canonical labels and do not di
  const ranked=w.GaemiGTPNewsTopicRanking.rank([{id:'new',published_at:new Date().toISOString(),related_sectors:['기초소재'],related_themes:['귀금속'],related_classifications:{sector_labels:['금광']}}],Date.now());
  assert.equal(ranked.sector[0].label,'금광');assert.equal(ranked.theme.length,0);
  dom.window.close();
+});
+
+
+test('broadcast sector and popularity use compact content-sized ranks with the same typography and spacing',()=>{
+ const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+ assert.match(css,/\.central-widget-card--rising-sector:not\(\[data-gswr-folded="true"\]\)\{\s*height:auto;min-height:0;align-self:start;\s*--gswr-compact-font:var\(--gtp-quote-size,16px\)/);
+ assert.match(css,/--gswr-compact-font:21px;--gswr-compact-line:24px/);
+ assert.match(css,/\.gswr-group\{\s*display:grid;grid-template-columns:max-content minmax\(0,1fr\);gap:8px/);
+ assert.match(css,/\.gswr-strong\{\s*grid-row:1;grid-column:1/);
+ assert.match(css,/\.gswr-rank-line\{\s*grid-row:1;grid-column:2/);
+ assert.match(css,/\.gswr-sector-line\{\s*grid-column:1\/-1;display:grid;grid-template-columns:minmax\(0,1fr\) max-content/);
+ assert.match(css,/\.gswr-sector-news:not\(\[hidden\]\) \+ \.gswr-stocks\{\s*grid-column:1\/-1;margin-top:0;gap:8px/);
+ assert.match(css,/\[data-broadcast-market-layout\] \.central-widget-card--rising-sector \.gswr-stock-taxonomy\{display:none\}/);
 });
