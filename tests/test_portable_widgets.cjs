@@ -3897,3 +3897,22 @@ test('registered HTS-style cap map fills narrow and wide rectangles without losi
  }
  }finally{dom.window.close();}
 });
+
+test('HTS domestic sample restores the exact thirty displayed stocks and original group headings without changing classification',()=>{
+ const {JSDOM}=require('jsdom');
+ const sample=JSON.parse(readFileSync('backend/data/kr_hts_cap30_presentation_20270102.json','utf8'));
+ const dom=new JSDOM('<main><div id="map"></div></main>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+ const w=dom.window;
+ w.eval(readFileSync('frontend/widgets/industry/registered-sector-layout.js','utf8'));
+ w.eval(readFileSync('frontend/widgets/industry/kr-broadcast-dashboard.js','utf8'));
+ const root=w.document.querySelector('#map');
+ const wanted=sample.groups.flatMap(g=>g.stocks.map(s=>s.ticker)).sort();
+ w.GaemiGTPKrBroadcastDashboard.paint(root,{fixed_selection_view:sample.view,fixed_groups:sample.groups,fixed_quotes:{}},true);
+ assert.equal(root.querySelectorAll('.krbd-cap-center .krbd-group').length,10);
+ const actual=[...root.querySelectorAll('.krbd-cap-center [data-quote-id]')].map(x=>x.dataset.quoteId).sort();
+ assert.deepEqual(actual,wanted);
+ assert.deepEqual([...root.querySelectorAll('.krbd-cap-center .krbd-group-head')].map(x=>x.textContent).sort(),sample.groups.map(g=>g.label).sort());
+ assert.ok([...root.querySelectorAll('.krbd-cap-center .krbd-rate')].every(x=>x.textContent==='—'));
+ assert.equal(JSON.parse(readFileSync('backend/data/sector_map_representatives_v2.json','utf8')).groups.length,11);
+ dom.window.close();
+});

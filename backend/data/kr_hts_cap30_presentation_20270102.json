@@ -1,0 +1,210 @@
+{
+  "version": 1,
+  "view": "hts-cap30-presentation",
+  "as_of": "2027-01-02T14:37:00+09:00",
+  "cap_currency": "USD",
+  "selection_source": "Owner-provided HTS chartist map screenshot, 2027-01-02 13:46 KST; displayed ranking snapshot 2026-12-30",
+  "market_cap_source": "Existing exact-symbol metadata snapshot; used only as relative layout weights",
+  "groups": [
+    {
+      "label": "반도체",
+      "stocks": [
+        {
+          "ticker": "005930",
+          "name": "삼성전자",
+          "market_cap": 843121300754.7733
+        },
+        {
+          "ticker": "000660",
+          "name": "SK하이닉스",
+          "market_cap": 592082358543.4573
+        }
+      ]
+    },
+    {
+      "label": "금융·디지털자산",
+      "stocks": [
+        {
+          "ticker": "032830",
+          "name": "삼성생명",
+          "market_cap": 36218438048.85884
+        },
+        {
+          "ticker": "105560",
+          "name": "KB금융",
+          "market_cap": 35887799330.420204
+        },
+        {
+          "ticker": "055550",
+          "name": "신한지주",
+          "market_cap": 29165350026.352203
+        },
+        {
+          "ticker": "086790",
+          "name": "하나금융지주",
+          "market_cap": 21774809687.03581
+        },
+        {
+          "ticker": "000810",
+          "name": "삼성화재",
+          "market_cap": 17460198943.239456
+        },
+        {
+          "ticker": "138040",
+          "name": "메리츠금융",
+          "market_cap": 16689954908.605888
+        },
+        {
+          "ticker": "316140",
+          "name": "우리금융",
+          "market_cap": 16508891947.631977
+        }
+      ]
+    },
+    {
+      "label": "지주·복합기업",
+      "stocks": [
+        {
+          "ticker": "402340",
+          "name": "SK스퀘어",
+          "market_cap": 67262231335.69327
+        },
+        {
+          "ticker": "028260",
+          "name": "삼성물산",
+          "market_cap": 34682345695.35848
+        },
+        {
+          "ticker": "034730",
+          "name": "SK",
+          "market_cap": 21178526912.84208
+        },
+        {
+          "ticker": "005490",
+          "name": "포스코홀딩스",
+          "market_cap": 16153378546.371176
+        }
+      ]
+    },
+    {
+      "label": "정보기술",
+      "stocks": [
+        {
+          "ticker": "009150",
+          "name": "삼성전기",
+          "market_cap": 47559876997.22355
+        },
+        {
+          "ticker": "066570",
+          "name": "LG전자",
+          "market_cap": 21157574944.03238
+        },
+        {
+          "ticker": "018260",
+          "name": "삼성SDS",
+          "market_cap": 17212468195.678852
+        }
+      ]
+    },
+    {
+      "label": "산업재",
+      "stocks": [
+        {
+          "ticker": "012450",
+          "name": "한화에어로",
+          "market_cap": 28901047791.686897
+        },
+        {
+          "ticker": "329180",
+          "name": "HD현대중공업",
+          "market_cap": 22032096363.418728
+        },
+        {
+          "ticker": "011200",
+          "name": "HMM",
+          "market_cap": 17403589572.747654
+        }
+      ]
+    },
+    {
+      "label": "소비·유통",
+      "stocks": [
+        {
+          "ticker": "005380",
+          "name": "현대차",
+          "market_cap": 54365946944.64662
+        },
+        {
+          "ticker": "000270",
+          "name": "기아",
+          "market_cap": 31063148670.520325
+        },
+        {
+          "ticker": "012330",
+          "name": "현대모비스",
+          "market_cap": 30038241886.99717
+        }
+      ]
+    },
+    {
+      "label": "에너지·전력",
+      "stocks": [
+        {
+          "ticker": "034020",
+          "name": "두산에너빌리티",
+          "market_cap": 26696255160.71754
+        },
+        {
+          "ticker": "010120",
+          "name": "LS일렉트릭",
+          "market_cap": 17394073604.763546
+        },
+        {
+          "ticker": "298040",
+          "name": "효성중공업",
+          "market_cap": 15518546937.824492
+        }
+      ]
+    },
+    {
+      "label": "헬스케어",
+      "stocks": [
+        {
+          "ticker": "207940",
+          "name": "삼성바이오",
+          "market_cap": 57713569104.75562
+        },
+        {
+          "ticker": "068270",
+          "name": "셀트리온",
+          "market_cap": 38366469085.34995
+        }
+      ]
+    },
+    {
+      "label": "소재·2차전지",
+      "stocks": [
+        {
+          "ticker": "373220",
+          "name": "LG엔솔",
+          "market_cap": 64150866000.00001
+        },
+        {
+          "ticker": "006400",
+          "name": "삼성SDI",
+          "market_cap": 27535467293.7139
+        }
+      ]
+    },
+    {
+      "label": "커뮤니케이션",
+      "stocks": [
+        {
+          "ticker": "035420",
+          "name": "네이버",
+          "market_cap": 17531867670.158432
+        }
+      ]
+    }
+  ]
+}

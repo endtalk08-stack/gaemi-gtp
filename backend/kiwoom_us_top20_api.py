@@ -1146,6 +1146,21 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
         # The visible broadcast map retains the original owner-approved display groups.
         # The separate registered 11-sector catalog remains available for classification.
         legacy_featured = _get_featured_stock_rows(result["items"], resolve_missing=resolve_featured)
+        from backend.providers.sector_map_registry import us_legacy_cap_reference
+        cap_ref=us_legacy_cap_reference()
+        ref_names={"KO":"코카콜라","LNG":"셰니어 에너지","VRT":"버티브 홀딩스"}
+        for key, wanted in _FEATURED_INDUSTRY_STOCKS.items():
+            rows=legacy_featured.get(key,[])
+            for symbol,exchange in wanted.items():
+                cap=cap_ref.get("caps",{}).get(symbol)
+                if not _valid_cap(cap):continue
+                index=next((i for i,row in enumerate(rows) if row.get("symbol")==symbol),None)
+                row=dict(rows[index]) if index is not None else {"symbol":symbol,"name":ref_names[symbol],"exchange":exchange}
+                if not _valid_cap(row.get("market_cap_usd")):
+                    row.update(market_cap_usd=cap,market_cap_source="registered-selection",market_cap_as_of=cap_ref["as_of"])
+                if index is None:rows.append(row)
+                else:rows[index]=row
+            legacy_featured[key]=rows
         featured = _get_featured_stock_rows(result["items"], wanted_groups=roster) if roster else legacy_featured
         for row in result["items"]:
             if row.get("key") in legacy_featured:

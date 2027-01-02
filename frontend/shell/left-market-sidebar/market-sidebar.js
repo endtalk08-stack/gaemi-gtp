@@ -743,7 +743,7 @@
       const compactBroadcast=window.GaemiGTPPageMode==='broadcast' && width>0 && width<TREEMAP_MIN_WIDTH;
       const capLayout=window.GaemiGTPRegisteredSectorLayout;
       const canonical=domestic;
-      const normalHeight = canonical&&width<TREEMAP_MIN_WIDTH&&capLayout?capLayout.compactHeight(width):compactBroadcast ? Math.max(domestic?540:340,Math.round(width*TREEMAP_ASPECT)) : Math.round(width * TREEMAP_ASPECT);
+      const normalHeight = canonical&&width<TREEMAP_MIN_WIDTH&&capLayout?Math.max(580,capLayout.compactHeight(width)):compactBroadcast ? Math.max(domestic?540:340,Math.round(width*TREEMAP_ASPECT)) : Math.round(width * TREEMAP_ASPECT);
       const viewport = Math.min(window.innerHeight || 0, window.visualViewport?.height || Infinity);
       const leftRecording=window.innerWidth>=1024 && document.body?.classList.contains('left-home-maximized') &&
         list.closest?.('#leftSidebarHome');

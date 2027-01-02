@@ -69,3 +69,40 @@ def korean_selection(registry=None):
 def us_roster(registry=None):
     registry=registry if registry is not None else load_registry()
     return {row["key"]:{s["ticker"]:s["exchange"] for s in row["US"] if s["ticker"] not in US_MAP_EXCLUDED_SYMBOLS} for row in registry["groups"]} if registry else None
+
+# Separate display membership, matching the owner's actual HTS cap-map sample.
+# The registered eleven-sector taxonomy and its stock associations stay intact.
+HTS_KR_MAP_PATH = Path(__file__).resolve().parents[1] / "data" / "kr_hts_cap30_presentation_20270102.json"
+LEGACY_US_CAP_PATH = Path(__file__).resolve().parents[1] / "data" / "us_legacy_map_cap_reference_20270102.json"
+HTS_KR_GROUPS = (("반도체",2),("금융·디지털자산",7),("지주·복합기업",4),("정보기술",3),("산업재",3),("소비·유통",3),("에너지·전력",3),("헬스케어",2),("소재·2차전지",2),("커뮤니케이션",1))
+
+
+def korean_hts_presentation(path=HTS_KR_MAP_PATH):
+    try:
+        if path.stat().st_size>64000:return None
+        data=json.loads(path.read_text(encoding="utf-8"))
+        if data.get("view")!="hts-cap30-presentation" or data.get("version")!=1 or data.get("cap_currency")!="USD" or not data.get("as_of"):return None
+        rows=data["groups"];seen=set()
+        if len(rows)!=len(HTS_KR_GROUPS):return None
+        for row,(label,count) in zip(rows,HTS_KR_GROUPS):
+            if row.get("label")!=label or len(row.get("stocks",[]))!=count:return None
+            previous=math.inf
+            for stock in row["stocks"]:
+                code=stock["ticker"];name=stock["name"];cap=stock["market_cap"]
+                if not isinstance(code,str) or not re.fullmatch(r"[0-9][A-Z0-9]{5}",code) or code in seen or not isinstance(name,str) or not name.strip() or type(cap) not in (int,float) or not math.isfinite(cap) or not 0<cap<=previous:return None
+                seen.add(code);previous=cap
+        return data if len(seen)==30 else None
+    except (OSError,ValueError,TypeError,AttributeError,KeyError):
+        return None
+
+
+def us_legacy_cap_reference(path=LEGACY_US_CAP_PATH):
+    """Verified dated market-cap metadata for the three missing old map slots."""
+    try:
+        if path.stat().st_size>8192:return {}
+        data=json.loads(path.read_text(encoding="utf-8"));caps=data["caps"]
+        if data.get("cap_currency")!="USD" or not data.get("as_of") or set(caps)!={"KO","LNG","VRT"}:return {}
+        if not all(type(v) in (int,float) and math.isfinite(v) and 0<v<1e15 for v in caps.values()):return {}
+        return {"caps":caps,"as_of":data["as_of"]}
+    except (OSError,ValueError,TypeError,AttributeError,KeyError):
+        return {}
