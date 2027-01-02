@@ -94,6 +94,7 @@ jobs:
           python -m py_compile backend/us_market_ai.py backend/us_fed_own_news.py backend/us_econ_calendar.py ops/do-gateway/test_fed_20b_non_speech_20261210.py
           python -m unittest discover -s tests -p 'test_us_fed_own_news.py' -v
           python -m unittest discover -s tests -p 'test_us_market_ai.py' -v
+          python -m unittest discover -s tests -p 'test_kr_market_close_ai.py' -v
           bash -n ops/do-gateway/gaemi-do-gateway
           python -m unittest discover -s tests -p 'test_us_econ_calendar.py' -v
           python -m unittest discover -s tests -p 'test_us_analyst_news.py' -v

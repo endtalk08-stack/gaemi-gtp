@@ -4,7 +4,7 @@ import { applyMarketEditorial, readPublicDesk } from '../../../_lib/editorial-st
 // the DigitalOcean job (backend/us_market_ai.py --publish). Read-only.
 const OBJECT_KEY = 'news/ai/us/MARKET.json';
 const KR_OBJECT_KEY = 'news/ai/us/KRMARKET.json';
-const KR_ASSETS = new Set(['kospi', 'kosdaq', 'krclose']);
+const KR_ASSETS = new Set(['kospi', 'kosdaq', 'krclose', 'usdkrw']);
 // Hide individual US closing articles and duplicate SOX market analysis, including older snapshots.
 const EXCLUDED_US_CLOSE_ASSETS = new Set(['sp500', 'dow', 'sox']);
 const ASSET = /^[a-z0-9]{2,12}$/;
@@ -60,6 +60,7 @@ function cleanItem(raw) {
     change_pct: number(raw.change_pct), change: number(raw.change),
     unit: raw.unit === '%p' ? '%p' : '%',
     ...(free ? { article_format:'market_free_summary' } : {}),
+    ...(raw.asset === 'usdkrw' && raw.quote_session === 'seoul_1530_close' ? { quote_session: raw.quote_session, session_date: text(raw.session_date,10) } : {}),
     ...(combined && ['up','down'].includes(raw.market_direction) ? { market_direction:raw.market_direction } : {}),
     ...(combined ? { related_assets: raw.asset === 'krclose' ? ['kospi','kosdaq'] : ['nasdaq','sp500','dow'], session_date: text(raw.session_date,10) } : {}),
     keywords: market ? (headline ? [headline] : []) : keywords, lines, generated_at: text(raw.generated_at, 40)
@@ -68,7 +69,7 @@ function cleanItem(raw) {
 
 function snapshotRows(data, isKr) {
   if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid_snapshot');
-  const rows = data.items.map(cleanItem).filter(row => row && KR_ASSETS.has(row.asset) === isKr
+  const rows = data.items.filter(raw => raw?.asset !== 'usdkrw' || (isKr && raw?.quote_session === 'seoul_1530_close')).map(cleanItem).filter(row => row && KR_ASSETS.has(row.asset) === isKr
     && Date.parse(row.generated_at) >= Date.now() - 86400000);
   if (isKr && rows.some(row => row.asset === 'krclose')) return rows.filter(row => !['kospi','kosdaq'].includes(row.asset));
   if (isKr) return rows;
@@ -81,18 +82,21 @@ export async function marketFeed({ env, request }, original = false, withKorea =
     return Response.json({ ok: false, error: 'analysis_source_unavailable', items: [] }, { status: 503 });
   }
   const includeKr = withKorea || (request && new URL(request.url).searchParams.get('include') === 'kr');
-  const kr = includeKr ? Promise.resolve().then(async () => {
+  // The USD/KRW 15:30 close belongs to the Korean snapshot but remains part
+  // of the existing default market feed. Only the Korean indexes stay opt-in.
+  const kr = Promise.resolve().then(async () => {
     const object = await env.DATA_R2.get(KR_OBJECT_KEY);
     if (!object) return [];
-    return snapshotRows(await object.json(), true);
-  }).catch(() => []) : Promise.resolve([]);
+    const rows = snapshotRows(await object.json(), true);
+    return includeKr ? rows : rows.filter(row => row.asset === 'usdkrw');
+  }).catch(() => []);
   let object;
   try {
     object = await env.DATA_R2.get(OBJECT_KEY);
   } catch (_) {
     return Response.json({ ok: false, error: 'analysis_source_unavailable', items: [] }, { status: 503 });
   }
-  if (!object && !includeKr) {
+  if (!object && !(await kr).length) {
     return Response.json({ ok: true, generated_at: null, items: [] },
       { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=60' } });
   }

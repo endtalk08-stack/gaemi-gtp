@@ -81,8 +81,9 @@ ASSETS = {
 
 DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc", "us10y", "dxy", "gold", "wti", "usdkrw")   # all 10 existing market-widget assets
 # Exclude individual Dow/S&P closes and SOX (covered by separate sector analysis).
-# Quote/source collection and the other market assets stay unchanged.
-EXCLUDED_CLOSE_ASSETS = frozenset(("sp500", "dow", "sox"))
+# USD/KRW is now published by the Korean 15:30 close job, not the US close.
+# Keep its existing quote/source collection and explicit dry-run support unchanged.
+EXCLUDED_CLOSE_ASSETS = frozenset(("sp500", "dow", "sox", "usdkrw"))
 US_CLOSE_INDEXES = ("nasdaq", "sp500", "dow")
 US_CLOSE_ASSET = "usclose"
 US_CLOSE_NAME = "뉴욕증시"
@@ -267,8 +268,8 @@ def select_naver(asset_id, raw, now, *, limit=NAVER_MAX):
         rows.append({"title": title, "url": url, "description": str(article.get("description") or ""),
                      "source": "네이버", "_published": stamp})
     # Market-wrap articles first, then the newest (nothing else decides the order).
-    is_kr = ASSETS[asset_id].get("market") == "KR"
-    rows.sort(key=lambda r: (bool(WRAP_TITLE.search(r["title"]) or (is_kr and "마감" in r["title"])),
+    is_kr = ASSETS[asset_id].get("market") == "KR" or asset_id == "usdkrw"
+    rows.sort(key=lambda r: (bool(WRAP_TITLE.search(r["title"]) or (is_kr and re.search("마감|종가", r["title"]))),
                              r["_published"]), reverse=True)
     return rows[:limit], None
 
@@ -352,6 +353,9 @@ def quote_context(asset_id, quote):
     def value(key, suffix):
         raw = quote.get(key)
         return f"{raw}{suffix}" if type(raw) in (int,float) and math.isfinite(raw) else "미확인"
+    if asset_id == "usdkrw" and quote.get("session") == "seoul_1530_close":
+        return (f"실제 시세(서울 15:30 주간 종가 기준): 종가 {value('price',unit)}, "
+                f"전 거래일 주간 종가 대비 등락률 {value('change_pct','%')}, 변동 폭 {value('change',delta_unit)}")
     return (f"실제 시세(기준): 현재가/수준 {value('price',unit)}, "
             f"전일 대비 등락률 {value('change_pct','%')}, 변동 폭 {value('change',delta_unit)}")
 
