@@ -244,3 +244,38 @@ test('SOXX boundary resets at 8 KST Saturday, Sunday and Monday and never uses r
  now+=60000;missing=false;await api.refreshSox();assert.equal(change(),'+3.57%');assert.equal(history.length,6);
  dom.window.close();
 });
+
+test('Treasury new-year endpoint failure still serves the last official 2-year close', async () => {
+  const { loadCurve, parseCurve } = await import('../functions/market/us-treasury.js');
+  const csv = 'Date,"2 Yr","10 Yr"\n12/31/2026,4.98,5.21\n12/30/2026,4.83,5.06';
+  const prior = parseCurve(csv);
+  const calls = [];
+  let rejectNewYear;
+  const current = new Promise((_, reject) => { rejectNewYear = reject; });
+  const pending = loadCurve(new Date('2027-01-02T10:00:00Z'), async y => {
+    calls.push(y);
+    if (y === 2027) return current;
+    assert.equal(y, 2026);
+    return prior;
+  });
+  assert.deepEqual(calls, [2027, 2026], 'prior-year data is fetched before the current-year failure');
+  rejectNewYear(new Error('treasury_http_504'));
+  const rows = await pending;
+  assert.deepEqual(rows, [
+    {date:'2026-12-30',y2:4.83,y10:5.06},
+    {date:'2026-12-31',y2:4.98,y10:5.21}
+  ]);
+  assert.equal((rows.at(-1).y2 - rows.at(-2).y2).toFixed(2), '0.15');
+});
+
+test('Treasury keeps each year in order and does not fetch previous year outside carry-over when sufficient', async () => {
+  const { loadCurve } = await import('../functions/market/us-treasury.js');
+  const finalPrior = {date:'2026-12-31', y2:4.98, y10:5.21};
+  const firstCurrent = {date:'2027-01-04', y2:4.99, y10:5.22};
+  assert.deepEqual(await loadCurve(new Date('2027-01-04T20:00:00Z'), async y =>
+    y === 2027 ? [firstCurrent] : [finalPrior]), [finalPrior, firstCurrent]);
+  const calls = [];
+  const full = Array.from({length:30}, (_,i) => ({date:'2027-03-'+String(i+1).padStart(2,'0'),y2:4.99,y10:5.22}));
+  assert.deepEqual(await loadCurve(new Date('2027-03-31T20:00:00Z'), async y => { calls.push(y); return full; }), full);
+  assert.deepEqual(calls, [2027]);
+});
