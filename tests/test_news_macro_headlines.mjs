@@ -731,3 +731,10 @@ test('Alpaca shared middle classifications retain independent stock main categor
 });
 
 test('semiconductor market relations follow article industry, not stock tags',()=>{const b={source:'개미지티피',markets:[],related_themes:['반도체']};assert.deepEqual(withRelatedIndustryMarket({...b,main_category:'종목',category:'정책'}).markets,['필라델피아 반도체']);assert.deepEqual(withRelatedIndustryMarket({...b,main_category:'업종',market:'us'}).markets,['필라델피아 반도체']);assert.deepEqual(withRelatedIndustryMarket({...b,main_category:'종목',category:'재무'}).markets,[]);assert.deepEqual(withRelatedIndustryMarket({...b,main_category:'업종',market:'kr'}).markets,[]);});
+
+test('BeInCrypto whole-provider news preserves classified market and original link even without keyword',async()=>{
+ const at=new Date(Date.now()-13*3600000).toISOString(),published_at=new Date().toISOString();
+ const record={id:'9'.repeat(16),source:'개미지티피',provider:'BeInCrypto',publication_enabled:true,main_category:'시장',category:'국제',article_format:'ai_body',title:'국제 시장 기사',body:'검증된 원문을 기반으로 작성한 내용.',summary:'검증된 원문을 기반으로 작성한 내용.',source_published_at:at,published_at,ai_analyzed_at:published_at,url:'https://kr.tradingview.com/news/beincrypto:abc:0/',tickers:[],markets:['비트코인'],keyword:'',issues:[]};
+ const env={DATA_R2:{get:async key=>key.endsWith('/BICOWN.json')?{json:async()=>({ok:true,provider:'BeInCrypto',publication_enabled:true,items:[record,{...record,id:'8'.repeat(16),source_published_at:new Date(Date.now()-25*3600000).toISOString()}]})}:key.endsWith('/MACROFEED.json')?{json:async()=>({ok:true,items:[]})}:null}};
+ const body=await (await getMacroNews({env})).json();const a=body.items.filter(x=>x.provider==='BeInCrypto');assert.equal(a.length,1);assert.equal(a[0].main_category,'시장');assert.equal(a[0].url,record.url);assert.deepEqual(a[0].markets,['비트코인']);assert.deepEqual(a[0].issues,[]);
+});

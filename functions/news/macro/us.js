@@ -387,6 +387,24 @@ async function enabledReutersItems(env) {
       Date.parse(row.published_at) <= now + 300000 && Date.parse(row.published_at) >= now - 86400000);
   } catch (_) { return []; }
 }
+async function enabledBeinCryptoItems(env) {
+  try {
+    const object=await env.DATA_R2.get('news/stocks/us/BICOWN.json');
+    if (!object) return [];
+    const data=await object.json();
+    if(data?.ok!==true || data.provider!=='BeInCrypto' || data.publication_enabled!==true || !Array.isArray(data.items))return [];
+    const now=Date.now();
+    return data.items.slice(0,200).filter(row=> {
+      const at=Date.parse(row?.source_published_at);
+      return row?.provider==='BeInCrypto' && row.source===OWN_SOURCE &&
+        ['시장','종목','섹터','업종'].includes(row.main_category) &&
+        (ARTICLE_MIDDLE_CATEGORIES.has(row.category)||['섹터','업종'].includes(row.category)) &&
+        row.article_format==='ai_body' && text(row.title,500) && text(row.body,6000) &&
+        /^https:\/\/kr\.tradingview\.com\/news\//.test(row.url||'') &&
+        Number.isFinite(at) && at>=now-86400000 && at<=now+300000;
+    }).map(row=>row.main_category==='섹터'?{...row,main_category:'업종',category:'업종'}:row);
+  }catch(_){return [];}
+}
 async function enabledEarningsCallItems(env) {
   try {
     const object = await env.DATA_R2.get('news/stocks/us/EARNINGSCALLS.json');
@@ -445,7 +463,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
     }
   } catch (_) {}
   const seen = new Set(existing.map(row => row.id));
-  const extra = [...await enabledAlpacaItems(env), ...await enabledReutersItems(env), ...await enabledEarningsCallItems(env)].map(raw => {
+  const extra = [...await enabledAlpacaItems(env), ...await enabledReutersItems(env), ...await enabledBeinCryptoItems(env), ...await enabledEarningsCallItems(env)].map(raw => {
     const item = cleanItem(raw, names, true);
     // Only the new feed may use the existing widget's company-movement category.
     if (!item) return null;
@@ -461,6 +479,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
         source_published_at: raw.source_published_at, markets: list(raw.markets,10,30),
         ...(raw.main_category === '시장' && !text(raw.keyword,60) ? { issues: [] } : {}),
         tickers: raw.main_category === '시장' ? [] : list(raw.tickers,20,12), url: /^https:\/\/kr\.tradingview\.com\/news\//.test(raw.url || '') ? raw.url : '' } : {}),
+      ...(raw.provider === 'BeInCrypto' ? {provider:'BeInCrypto',main_category:raw.main_category,source_published_at:raw.source_published_at,markets:list(raw.markets,10,30),issues:text(raw.keyword,60)?[text(raw.keyword,60)]:[],url:raw.url} : {}),
       ...(raw.provider === 'Quartr' ? {provider:'Quartr', main_category:'종목',source_published_at:raw.source_published_at,
         issues:[text(raw.keyword,60)],url:/^https:\/\/www\.tradingview\.com\/news\//.test(raw.url || '')?raw.url:''} : {}) };
   }).filter(row => row && !seen.has(row.id) && seen.add(row.id));
