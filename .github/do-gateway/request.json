@@ -1,4 +1,4 @@
 {
   "operation": "restart",
-  "unit": "gaemigtp-us-reuters-weekend.service"
+  "unit": "gaemigtp-us-popular-close.service"
 }
