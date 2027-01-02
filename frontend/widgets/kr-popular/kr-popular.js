@@ -289,11 +289,15 @@
       setText(parts.rate,displayed);parts.rate.dataset.direction=missing(rate)?'none':rate>0?'up':rate<0?'down':'flat';
       row.dataset.popularRate=displayed;
       const original=Array.isArray(item.themes)?[...new Set(item.themes.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()))]:[];
-      const sectors=Array.isArray(item.sector_labels)?item.sector_labels:(window.GaemiGTPIndustryDisplayNames?.labelsForStock?.(item.symbol,original)||original);
-      const industries=[...new Set(sectors.filter(x=>typeof x==='string'&&x.trim()))].join(' · ');
+      const projected=Array.isArray(item.sector_labels);
+      const sectors=projected?item.sector_labels:(window.GaemiGTPIndustryDisplayNames?.labelsForStock?.(item.symbol,original)||original);
+      const known=[...new Set(sectors.filter(x=>typeof x==='string'&&x.trim()))];
+      // The compact rank shows the primary sector; all verified memberships
+      // remain available in the same sector field and in the tooltip/search.
+      const industries=projected?(known[0]||''):known.join(' · ');
       setText(parts.taxonomyThemes,industries);
       parts.taxonomyThemes.hidden=!industries;parts.taxonomy.hidden=!industries;
-      parts.taxonomy.title=original.join(' · ')||industries;
+      parts.taxonomy.title=known.join(' · ')||original.join(' · ');
       const article=item.related_article;
       setText(parts.issue,article?.title||'');parts.issue.title=parts.issue.textContent;parts.issue.hidden=!parts.issue.textContent;parts.newsLine.hidden=!parts.issue.textContent;
       parts.age.dataset.usNewsPublishedAt=String(article?.published_at||'');

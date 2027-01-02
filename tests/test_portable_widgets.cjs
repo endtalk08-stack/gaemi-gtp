@@ -4078,9 +4078,9 @@ test('unified broadcast sector tags use projected canonical labels and do not di
  const w=dom.window,d=w.document;w.eval(readFileSync('frontend/js/industry-display-labels.js','utf8'));
  w.eval(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'));
  w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
- const stocks=[{rank:1,symbol:'IONQ',name:'아이온큐',change_pct:3,sector:'정보기술',themes:['컴퓨터 프로세싱 하드웨어'],sector_labels:['양자컴퓨터']},{rank:2,symbol:'QQQ',name:'QQQ',change_pct:-1,sector:'나스닥100',themes:['기타'],sector_labels:[]}];
+ const stocks=[{rank:1,symbol:'IONQ',name:'아이온큐',change_pct:3,sector:'정보기술',themes:['컴퓨터 프로세싱 하드웨어'],sector_labels:['양자컴퓨터','소프트웨어']},{rank:2,symbol:'QQQ',name:'QQQ',change_pct:-1,sector:'나스닥100',themes:['기타'],sector_labels:[]}];
  w.GaemiGTPPopularWidgetSnapshot.render(d.querySelector('#p'),{items:stocks},'us',0);
- assert.equal(d.querySelector('#p .kr-popular__taxonomy-themes').textContent,'양자컴퓨터');assert.equal(d.querySelectorAll('#p .kr-popular__taxonomy')[1].hidden,true);
+ assert.equal(d.querySelector('#p .kr-popular__taxonomy-themes').textContent,'양자컴퓨터');assert.equal(d.querySelector('#p .kr-popular__taxonomy').title,'양자컴퓨터 · 소프트웨어');assert.equal(d.querySelectorAll('#p .kr-popular__taxonomy')[1].hidden,true);
  const own={symbol:'NEM',name:'뉴몬트',change_pct:1,own_sector:'기초소재',own_themes:['귀금속'],sector_labels:['금광']};
  const data={ok:true,market:'us',source:'kis:industry-etf-registered-v1',sector_count:36,valid_count:36,fetched_at:new Date().toISOString(),items:[1,2,3].map(rank=>({rank,name:'금광',code:'GDX',sector_labels:['금광'],change_pct:4-rank,stocks:[own,{...own,symbol:'AU'},{...own,symbol:'GFI'}]}))};
  assert.equal(w.GaemiGTPRisingSectorWidget.renderSnapshot(d.querySelector('#sec'),data,'us',0),true);
