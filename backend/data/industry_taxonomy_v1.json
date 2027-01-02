@@ -1,0 +1,1236 @@
+{
+  "version": "tv-20270102-11-sector",
+  "classification": "registered_sector_industry",
+  "sectors": [
+    {
+      "id": "sector_49a1d4fd04f9",
+      "label": "경기소비재",
+      "theme_ids": [
+        "industry_38f047821152",
+        "industry_64b0d7019b75",
+        "industry_d0d844972221",
+        "industry_525aa38bb0ec",
+        "industry_56444c80be72",
+        "industry_f4609cdd4ec4",
+        "industry_7e1b4f37ba8a",
+        "industry_3364f7b140a9",
+        "industry_b66d94846c34",
+        "industry_9eda0088cdda",
+        "industry_67e3090bdd84",
+        "industry_22aa1abe648c",
+        "industry_325533568deb",
+        "industry_93941bae9ff3",
+        "industry_eb15299a7b15",
+        "industry_52e48e4c04ac",
+        "industry_479ccf9ab0f7",
+        "industry_0ef30ac41d2a",
+        "industry_d4fddf32db6d",
+        "industry_4b330fee9b1b",
+        "industry_7308e85fc77c",
+        "industry_f30e79e79a46",
+        "industry_3800d4152187"
+      ]
+    },
+    {
+      "id": "sector_dd6e00b8fcc7",
+      "label": "금융",
+      "theme_ids": [
+        "industry_17671c97c5f0",
+        "industry_9e68dbeceb97",
+        "industry_daff7da568d2",
+        "industry_b7dffdfc34cb",
+        "industry_94bf7bcf585a",
+        "industry_7351e4d7283a",
+        "industry_591b79b17d42",
+        "industry_66d42bfa0fbf",
+        "industry_c3a984971030",
+        "industry_aa04ede769e2",
+        "industry_29d2e5c40c19",
+        "industry_e9d789d3c155",
+        "industry_cb01320bb88f",
+        "industry_24f4b3d74f70"
+      ]
+    },
+    {
+      "id": "sector_037a95774512",
+      "label": "기초소재",
+      "theme_ids": [
+        "industry_6e42cc776e47",
+        "industry_2aaa9312e76a",
+        "industry_f16766d7e9c4",
+        "industry_df7610a12ff5",
+        "industry_9f3d5ce07562",
+        "industry_b26f8ef82b31",
+        "industry_c6e4e0773758",
+        "industry_bd1846dae803",
+        "industry_fbda9eb4b625",
+        "industry_bb814ec1c267",
+        "industry_c48fb51d3274"
+      ]
+    },
+    {
+      "id": "sector_94a50d40a977",
+      "label": "부동산",
+      "theme_ids": [
+        "industry_f195cf8e5d8d",
+        "industry_9f053a86de90"
+      ]
+    },
+    {
+      "id": "sector_28d178e26657",
+      "label": "산업재",
+      "theme_ids": [
+        "industry_6297b3ddbd79",
+        "industry_c77d872b35d6",
+        "industry_9d47d49cf956",
+        "industry_3ecea519a87b",
+        "industry_138164692854",
+        "industry_52888a4fd141",
+        "industry_c0cd40128ab5",
+        "industry_3e0d06d144cf",
+        "industry_1477d7d7244a",
+        "industry_1b570555137d",
+        "industry_73f2f3ee6351",
+        "industry_75f24cf3f6e8",
+        "industry_5f57bb509783",
+        "industry_26a9caaf709d",
+        "industry_0cdb58943168",
+        "industry_48a830852b9c",
+        "industry_1c0f3dd7d27d",
+        "industry_46a46754cac7",
+        "industry_327eca3962f7",
+        "industry_676bb6790a87",
+        "industry_30a04e8d2eb2",
+        "industry_db296d00cfc0",
+        "industry_0dea52075479",
+        "industry_3b9d775f1e2e"
+      ]
+    },
+    {
+      "id": "sector_f3a496101d17",
+      "label": "에너지",
+      "theme_ids": [
+        "industry_dfbfbd3dda30",
+        "industry_0fc7c06e0279",
+        "industry_1e55b98ca901",
+        "industry_86ddc6fb1aaa",
+        "industry_a9139f2330a2",
+        "industry_632e40eb87c0",
+        "industry_ed65c86b8427"
+      ]
+    },
+    {
+      "id": "sector_4fddae8b584b",
+      "label": "유틸리티",
+      "theme_ids": [
+        "industry_d4e7752f126a",
+        "industry_9ec0c017fed0",
+        "industry_f68a4a5206b7",
+        "industry_c2fcfdd9ea54"
+      ]
+    },
+    {
+      "id": "sector_960dfec0d0e0",
+      "label": "정보기술",
+      "theme_ids": [
+        "industry_e72e515e473e",
+        "industry_80f76deb484c",
+        "industry_fd715c6ee491",
+        "industry_ccee0bb00e41",
+        "industry_a7f6426b95ab",
+        "industry_280abedd6c9b",
+        "industry_52d972a104e0",
+        "industry_5b74f9fd62f4",
+        "industry_1c5ff7d38b73",
+        "industry_b3c8db7a6c71",
+        "industry_a31fcb262eab",
+        "industry_15ae3d0435b2"
+      ]
+    },
+    {
+      "id": "sector_8111e395f79f",
+      "label": "커뮤니케이션",
+      "theme_ids": [
+        "industry_86487fb62880",
+        "industry_b151a4af590e",
+        "industry_1d49146a71a9",
+        "industry_7f727c9c478d",
+        "industry_145980d9a47c",
+        "industry_0fd7faef5e87",
+        "industry_c9d1d46a9e0a",
+        "industry_16339fae6620",
+        "industry_2bfc40a2f5f7",
+        "industry_d9d97c789c2e"
+      ]
+    },
+    {
+      "id": "sector_bbe116ac66fb",
+      "label": "필수소비재",
+      "theme_ids": [
+        "industry_48414c46df88",
+        "industry_eebc76c7f949",
+        "industry_0ebce838b6ec",
+        "industry_2012ece24e59",
+        "industry_0e4873842344",
+        "industry_037b8f6c7b40",
+        "industry_88a41a882a21",
+        "industry_891c39ee46b8",
+        "industry_ec8ea6c1bd79",
+        "industry_70380e128571",
+        "industry_4b45a92ec8ce"
+      ]
+    },
+    {
+      "id": "sector_830f277a0343",
+      "label": "헬스케어",
+      "theme_ids": [
+        "industry_52be0fa5365d",
+        "industry_4950c3388854",
+        "industry_a8c62f57a3e3",
+        "industry_814405ec2702",
+        "industry_4ce6939aa0e9",
+        "industry_0b9a9217a845",
+        "industry_77f62756f6a6",
+        "industry_98bc8fc421bd",
+        "industry_f1f24f047ba3",
+        "industry_7199a819210d",
+        "industry_054418e45135"
+      ]
+    }
+  ],
+  "themes": [
+    {
+      "id": "industry_38f047821152",
+      "label": "가정용 가구",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Home Furnishings"
+      ]
+    },
+    {
+      "id": "industry_64b0d7019b75",
+      "label": "기타 소비자 서비스",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Other Consumer Services"
+      ]
+    },
+    {
+      "id": "industry_d0d844972221",
+      "label": "기타 소비자 전문 분야",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Other Consumer Specialties"
+      ]
+    },
+    {
+      "id": "industry_525aa38bb0ec",
+      "label": "레스토랑",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Restaurants"
+      ]
+    },
+    {
+      "id": "industry_56444c80be72",
+      "label": "레크리에이션 제품",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Recreational Products"
+      ]
+    },
+    {
+      "id": "industry_f4609cdd4ec4",
+      "label": "미디어 대기업",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Media Conglomerates"
+      ]
+    },
+    {
+      "id": "industry_7e1b4f37ba8a",
+      "label": "백화점",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Department Stores"
+      ]
+    },
+    {
+      "id": "industry_3364f7b140a9",
+      "label": "소비 잡화",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Consumer Sundries"
+      ]
+    },
+    {
+      "id": "industry_b66d94846c34",
+      "label": "어패럴/풋웨어",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Apparel/Footwear"
+      ]
+    },
+    {
+      "id": "industry_9eda0088cdda",
+      "label": "의류/신발 소매업",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Apparel/Footwear Retail"
+      ]
+    },
+    {
+      "id": "industry_67e3090bdd84",
+      "label": "인터넷 소매",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Internet Retail"
+      ]
+    },
+    {
+      "id": "industry_22aa1abe648c",
+      "label": "일렉트로닉스/어플라이언스",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Electronics/Appliances"
+      ]
+    },
+    {
+      "id": "industry_325533568deb",
+      "label": "자동차",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Motor Vehicles"
+      ]
+    },
+    {
+      "id": "industry_93941bae9ff3",
+      "label": "자동차 부품: OEM",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Auto Parts: OEM"
+      ]
+    },
+    {
+      "id": "industry_eb15299a7b15",
+      "label": "자동차 애프터마켓",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Automotive Aftermarket"
+      ]
+    },
+    {
+      "id": "industry_52e48e4c04ac",
+      "label": "전문점",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Specialty Stores"
+      ]
+    },
+    {
+      "id": "industry_479ccf9ab0f7",
+      "label": "전자제품/가전제품 매장",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Electronics/Appliance Stores"
+      ]
+    },
+    {
+      "id": "industry_0ef30ac41d2a",
+      "label": "카지노/게임",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Casinos/Gaming"
+      ]
+    },
+    {
+      "id": "industry_d4fddf32db6d",
+      "label": "텍스타일",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Textiles"
+      ]
+    },
+    {
+      "id": "industry_4b330fee9b1b",
+      "label": "할인점",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Discount Stores"
+      ]
+    },
+    {
+      "id": "industry_7308e85fc77c",
+      "label": "호텔/리조트/크루즈 라인",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Hotels/Resorts/Cruise lines"
+      ]
+    },
+    {
+      "id": "industry_f30e79e79a46",
+      "label": "홈 인테리어 체인점",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Home Improvement Chains"
+      ]
+    },
+    {
+      "id": "industry_3800d4152187",
+      "label": "홈빌딩",
+      "primary_sector_id": "sector_49a1d4fd04f9",
+      "aliases": [
+        "Homebuilding"
+      ]
+    },
+    {
+      "id": "industry_17671c97c5f0",
+      "label": "금융 출판/서비스",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Financial Publishing/Services"
+      ]
+    },
+    {
+      "id": "industry_9e68dbeceb97",
+      "label": "금융/렌탈/리스",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Finance/Rental/Leasing"
+      ]
+    },
+    {
+      "id": "industry_daff7da568d2",
+      "label": "금융지주회사",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Financial Conglomerates"
+      ]
+    },
+    {
+      "id": "industry_b7dffdfc34cb",
+      "label": "보험 중개인/서비스",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Insurance Brokers/Services"
+      ]
+    },
+    {
+      "id": "industry_94bf7bcf585a",
+      "label": "복합 보험",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Multi-Line Insurance"
+      ]
+    },
+    {
+      "id": "industry_7351e4d7283a",
+      "label": "생명/건강 보험",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Life/Health Insurance"
+      ]
+    },
+    {
+      "id": "industry_591b79b17d42",
+      "label": "재산/상해 보험",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Property/Casualty Insurance"
+      ]
+    },
+    {
+      "id": "industry_66d42bfa0fbf",
+      "label": "저축은행",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Savings Banks"
+      ]
+    },
+    {
+      "id": "industry_c3a984971030",
+      "label": "주요 은행",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Major Banks"
+      ]
+    },
+    {
+      "id": "industry_aa04ede769e2",
+      "label": "지역 은행",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Regional Banks"
+      ]
+    },
+    {
+      "id": "industry_29d2e5c40c19",
+      "label": "투자 신탁",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Investment Trusts/Mutual Funds"
+      ]
+    },
+    {
+      "id": "industry_e9d789d3c155",
+      "label": "투자 운용사",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Investment Managers"
+      ]
+    },
+    {
+      "id": "industry_cb01320bb88f",
+      "label": "투자은행/중개사",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Investment Banks/Brokers"
+      ]
+    },
+    {
+      "id": "industry_24f4b3d74f70",
+      "label": "특수 보험",
+      "primary_sector_id": "sector_dd6e00b8fcc7",
+      "aliases": [
+        "Specialty Insurance"
+      ]
+    },
+    {
+      "id": "industry_6e42cc776e47",
+      "label": "건축 자재",
+      "primary_sector_id": "sector_037a95774512",
+      "aliases": [
+        "Construction Materials"
+      ]
+    },
+    {
+      "id": "industry_2aaa9312e76a",
+      "label": "귀금속",
+      "primary_sector_id": "sector_037a95774512",
+      "aliases": [
+        "Precious Metals"
+      ]
+    },
+    {
+      "id": "industry_f16766d7e9c4",
+      "label": "기타 금속/광물",
+      "primary_sector_id": "sector_037a95774512",
+      "aliases": [
+        "Other Metals/Minerals"
+      ]
+    },
+    {
+      "id": "industry_df7610a12ff5",
+      "label": "산업 분야",
+      "primary_sector_id": "sector_037a95774512",
+      "aliases": [
+        "Industrial Specialties"
+      ]
+    },
+    {
+      "id": "industry_9f3d5ce07562",
+      "label": "스틸",
+      "primary_sector_id": "sector_037a95774512",
+      "aliases": [
+        "Steel"
+      ]
+    },
+    {
+      "id": "industry_b26f8ef82b31",
+      "label": "알루미늄",
+      "primary_sector_id": "sector_037a95774512",
+      "aliases": [
+        "Aluminum"
+      ]
+    },
+    {
+      "id": "industry_c6e4e0773758",
+      "label": "컨테이너/패키징",
+      "primary_sector_id": "sector_037a95774512",
+      "aliases": [
+        "Containers/Packaging"
+      ]
+    },
+    {
+      "id": "industry_bd1846dae803",
+      "label": "펄프 및 제지",
+      "primary_sector_id": "sector_037a95774512",
+      "aliases": [
+        "Pulp & Paper"
+      ]
+    },
+    {
+      "id": "industry_fbda9eb4b625",
+      "label": "화학: 농업",
+      "primary_sector_id": "sector_037a95774512",
+      "aliases": [
+        "Chemicals: Agricultural"
+      ]
+    },
+    {
+      "id": "industry_bb814ec1c267",
+      "label": "화학: 주요 복합",
+      "primary_sector_id": "sector_037a95774512",
+      "aliases": [
+        "Chemicals: Major Diversified"
+      ]
+    },
+    {
+      "id": "industry_c48fb51d3274",
+      "label": "화학: 특수",
+      "primary_sector_id": "sector_037a95774512",
+      "aliases": [
+        "Chemicals: Specialty"
+      ]
+    },
+    {
+      "id": "industry_f195cf8e5d8d",
+      "label": "부동산 개발",
+      "primary_sector_id": "sector_94a50d40a977",
+      "aliases": [
+        "Real Estate Development"
+      ]
+    },
+    {
+      "id": "industry_9f053a86de90",
+      "label": "부동산 투자 신탁",
+      "primary_sector_id": "sector_94a50d40a977",
+      "aliases": [
+        "Real Estate Investment Trusts"
+      ]
+    },
+    {
+      "id": "industry_6297b3ddbd79",
+      "label": "건축 자재",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Building Products"
+      ]
+    },
+    {
+      "id": "industry_c77d872b35d6",
+      "label": "공구 및 하드웨어",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Tools & Hardware"
+      ]
+    },
+    {
+      "id": "industry_9d47d49cf956",
+      "label": "금속 가공",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Metal Fabrication"
+      ]
+    },
+    {
+      "id": "industry_3ecea519a87b",
+      "label": "기타 (Miscellaneous)",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Miscellaneous"
+      ]
+    },
+    {
+      "id": "industry_138164692854",
+      "label": "기타 교통수단",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Other Transportation"
+      ]
+    },
+    {
+      "id": "industry_52888a4fd141",
+      "label": "기타 상업 서비스",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Miscellaneous Commercial Services"
+      ]
+    },
+    {
+      "id": "industry_c0cd40128ab5",
+      "label": "기타 제조업",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Miscellaneous Manufacturing"
+      ]
+    },
+    {
+      "id": "industry_3e0d06d144cf",
+      "label": "도매 유통업체",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Wholesale Distributors"
+      ]
+    },
+    {
+      "id": "industry_1477d7d7244a",
+      "label": "레일로드",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Railroads"
+      ]
+    },
+    {
+      "id": "industry_1b570555137d",
+      "label": "사무용품/소모품",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Office Equipment/Supplies"
+      ]
+    },
+    {
+      "id": "industry_73f2f3ee6351",
+      "label": "산업 복합 기업",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Industrial Conglomerates"
+      ]
+    },
+    {
+      "id": "industry_75f24cf3f6e8",
+      "label": "산업용 기계",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Industrial Machinery"
+      ]
+    },
+    {
+      "id": "industry_5f57bb509783",
+      "label": "상업 인쇄 / 서식",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Commercial Printing/Forms"
+      ]
+    },
+    {
+      "id": "industry_26a9caaf709d",
+      "label": "에어라인즈",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Airlines"
+      ]
+    },
+    {
+      "id": "industry_0cdb58943168",
+      "label": "엔지니어링 및 건설",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Engineering & Construction"
+      ]
+    },
+    {
+      "id": "industry_48a830852b9c",
+      "label": "인력 서비스",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Personnel Services"
+      ]
+    },
+    {
+      "id": "industry_1c0f3dd7d27d",
+      "label": "임산물",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Forest Products"
+      ]
+    },
+    {
+      "id": "industry_46a46754cac7",
+      "label": "전기 제품",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Electrical Products"
+      ]
+    },
+    {
+      "id": "industry_327eca3962f7",
+      "label": "트러킹",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Trucking"
+      ]
+    },
+    {
+      "id": "industry_676bb6790a87",
+      "label": "트럭/건설/농기계",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Trucks/Construction/Farm Machinery"
+      ]
+    },
+    {
+      "id": "industry_30a04e8d2eb2",
+      "label": "항공/운수",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Air Freight/Couriers"
+      ]
+    },
+    {
+      "id": "industry_db296d00cfc0",
+      "label": "항공우주 및 방위산업",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Aerospace & Defense"
+      ]
+    },
+    {
+      "id": "industry_0dea52075479",
+      "label": "해상 운송",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Marine Shipping"
+      ]
+    },
+    {
+      "id": "industry_3b9d775f1e2e",
+      "label": "환경 서비스",
+      "primary_sector_id": "sector_28d178e26657",
+      "aliases": [
+        "Environmental Services"
+      ]
+    },
+    {
+      "id": "industry_dfbfbd3dda30",
+      "label": "계약 시추",
+      "primary_sector_id": "sector_f3a496101d17",
+      "aliases": [
+        "Contract Drilling"
+      ]
+    },
+    {
+      "id": "industry_0fc7c06e0279",
+      "label": "석유 및 가스 생산",
+      "primary_sector_id": "sector_f3a496101d17",
+      "aliases": [
+        "Oil & Gas Production"
+      ]
+    },
+    {
+      "id": "industry_1e55b98ca901",
+      "label": "석유 및 가스 파이프라인",
+      "primary_sector_id": "sector_f3a496101d17",
+      "aliases": [
+        "Oil & Gas Pipelines"
+      ]
+    },
+    {
+      "id": "industry_86ddc6fb1aaa",
+      "label": "유전 서비스/장비",
+      "primary_sector_id": "sector_f3a496101d17",
+      "aliases": [
+        "Oilfield Services/Equipment"
+      ]
+    },
+    {
+      "id": "industry_a9139f2330a2",
+      "label": "정유/마케팅",
+      "primary_sector_id": "sector_f3a496101d17",
+      "aliases": [
+        "Oil Refining/Marketing"
+      ]
+    },
+    {
+      "id": "industry_632e40eb87c0",
+      "label": "코울",
+      "primary_sector_id": "sector_f3a496101d17",
+      "aliases": [
+        "Coal"
+      ]
+    },
+    {
+      "id": "industry_ed65c86b8427",
+      "label": "통합 석유",
+      "primary_sector_id": "sector_f3a496101d17",
+      "aliases": [
+        "Integrated Oil"
+      ]
+    },
+    {
+      "id": "industry_d4e7752f126a",
+      "label": "가스 유통업체",
+      "primary_sector_id": "sector_4fddae8b584b",
+      "aliases": [
+        "Gas Distributors"
+      ]
+    },
+    {
+      "id": "industry_9ec0c017fed0",
+      "label": "대체 전력 생산",
+      "primary_sector_id": "sector_4fddae8b584b",
+      "aliases": [
+        "Alternative Power Generation"
+      ]
+    },
+    {
+      "id": "industry_f68a4a5206b7",
+      "label": "수도 사업체",
+      "primary_sector_id": "sector_4fddae8b584b",
+      "aliases": [
+        "Water Utilities"
+      ]
+    },
+    {
+      "id": "industry_c2fcfdd9ea54",
+      "label": "전력 회사",
+      "primary_sector_id": "sector_4fddae8b584b",
+      "aliases": [
+        "Electric Utilities"
+      ]
+    },
+    {
+      "id": "industry_e72e515e473e",
+      "label": "데이터 처리 서비스",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Data Processing Services"
+      ]
+    },
+    {
+      "id": "industry_80f76deb484c",
+      "label": "반도체",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Semiconductors",
+        "세미컨덕터"
+      ]
+    },
+    {
+      "id": "industry_fd715c6ee491",
+      "label": "전자 부품",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Electronic Components"
+      ]
+    },
+    {
+      "id": "industry_ccee0bb00e41",
+      "label": "전자 부품 유통업체",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Electronics Distributors"
+      ]
+    },
+    {
+      "id": "industry_a7f6426b95ab",
+      "label": "전자 생산 장비",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Electronic Production Equipment"
+      ]
+    },
+    {
+      "id": "industry_280abedd6c9b",
+      "label": "전자 장비/기기",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Electronic Equipment/Instruments"
+      ]
+    },
+    {
+      "id": "industry_52d972a104e0",
+      "label": "정보 기술 서비스",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Information Technology Services"
+      ]
+    },
+    {
+      "id": "industry_5b74f9fd62f4",
+      "label": "컴퓨터 주변기기",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Computer Peripherals"
+      ]
+    },
+    {
+      "id": "industry_1c5ff7d38b73",
+      "label": "컴퓨터 통신",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Computer Communications"
+      ]
+    },
+    {
+      "id": "industry_b3c8db7a6c71",
+      "label": "컴퓨터 프로세싱 하드웨어",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Computer Processing Hardware"
+      ]
+    },
+    {
+      "id": "industry_a31fcb262eab",
+      "label": "통신 장비",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Telecommunications Equipment"
+      ]
+    },
+    {
+      "id": "industry_15ae3d0435b2",
+      "label": "패키지 소프트웨어",
+      "primary_sector_id": "sector_960dfec0d0e0",
+      "aliases": [
+        "Packaged Software"
+      ]
+    },
+    {
+      "id": "industry_86487fb62880",
+      "label": "광고/마케팅 서비스",
+      "primary_sector_id": "sector_8111e395f79f",
+      "aliases": [
+        "Advertising/Marketing Services"
+      ]
+    },
+    {
+      "id": "industry_b151a4af590e",
+      "label": "무비/엔터테인먼트",
+      "primary_sector_id": "sector_8111e395f79f",
+      "aliases": [
+        "Movies/Entertainment"
+      ]
+    },
+    {
+      "id": "industry_1d49146a71a9",
+      "label": "무선 통신",
+      "primary_sector_id": "sector_8111e395f79f",
+      "aliases": [
+        "Wireless Telecommunications"
+      ]
+    },
+    {
+      "id": "industry_7f727c9c478d",
+      "label": "브로드캐스팅",
+      "primary_sector_id": "sector_8111e395f79f",
+      "aliases": [
+        "Broadcasting"
+      ]
+    },
+    {
+      "id": "industry_145980d9a47c",
+      "label": "인터넷 소프트웨어/서비스",
+      "primary_sector_id": "sector_8111e395f79f",
+      "aliases": [
+        "Internet Software/Services"
+      ]
+    },
+    {
+      "id": "industry_0fd7faef5e87",
+      "label": "주요 통신사",
+      "primary_sector_id": "sector_8111e395f79f",
+      "aliases": [
+        "Major Telecommunications"
+      ]
+    },
+    {
+      "id": "industry_c9d1d46a9e0a",
+      "label": "출판: 도서/잡지",
+      "primary_sector_id": "sector_8111e395f79f",
+      "aliases": [
+        "Publishing: Books/Magazines"
+      ]
+    },
+    {
+      "id": "industry_16339fae6620",
+      "label": "출판: 신문",
+      "primary_sector_id": "sector_8111e395f79f",
+      "aliases": [
+        "Publishing: Newspapers"
+      ]
+    },
+    {
+      "id": "industry_2bfc40a2f5f7",
+      "label": "케이블/위성 티비",
+      "primary_sector_id": "sector_8111e395f79f",
+      "aliases": [
+        "Cable/Satellite TV"
+      ]
+    },
+    {
+      "id": "industry_d9d97c789c2e",
+      "label": "특수 통신",
+      "primary_sector_id": "sector_8111e395f79f",
+      "aliases": [
+        "Specialty Telecommunications"
+      ]
+    },
+    {
+      "id": "industry_48414c46df88",
+      "label": "가정/개인 위생용품",
+      "primary_sector_id": "sector_bbe116ac66fb",
+      "aliases": [
+        "Household/Personal Care"
+      ]
+    },
+    {
+      "id": "industry_eebc76c7f949",
+      "label": "농산물/제분",
+      "primary_sector_id": "sector_bbe116ac66fb",
+      "aliases": [
+        "Agricultural Commodities/Milling"
+      ]
+    },
+    {
+      "id": "industry_0ebce838b6ec",
+      "label": "식품 소매",
+      "primary_sector_id": "sector_bbe116ac66fb",
+      "aliases": [
+        "Food Retail"
+      ]
+    },
+    {
+      "id": "industry_2012ece24e59",
+      "label": "식품 유통업체",
+      "primary_sector_id": "sector_bbe116ac66fb",
+      "aliases": [
+        "Food Distributors"
+      ]
+    },
+    {
+      "id": "industry_0e4873842344",
+      "label": "식품: 육류/어류/유제품",
+      "primary_sector_id": "sector_bbe116ac66fb",
+      "aliases": [
+        "Food: Meat/Fish/Dairy"
+      ]
+    },
+    {
+      "id": "industry_037b8f6c7b40",
+      "label": "식품: 주요 다각화",
+      "primary_sector_id": "sector_bbe116ac66fb",
+      "aliases": [
+        "Food: Major Diversified"
+      ]
+    },
+    {
+      "id": "industry_88a41a882a21",
+      "label": "식품: 특산품/과자",
+      "primary_sector_id": "sector_bbe116ac66fb",
+      "aliases": [
+        "Food: Specialty/Candy"
+      ]
+    },
+    {
+      "id": "industry_891c39ee46b8",
+      "label": "약국 체인",
+      "primary_sector_id": "sector_bbe116ac66fb",
+      "aliases": [
+        "Drugstore Chains"
+      ]
+    },
+    {
+      "id": "industry_ec8ea6c1bd79",
+      "label": "음료: 무알코올",
+      "primary_sector_id": "sector_bbe116ac66fb",
+      "aliases": [
+        "Beverages: Non-Alcoholic"
+      ]
+    },
+    {
+      "id": "industry_70380e128571",
+      "label": "음료: 알콜류",
+      "primary_sector_id": "sector_bbe116ac66fb",
+      "aliases": [
+        "Beverages: Alcoholic"
+      ]
+    },
+    {
+      "id": "industry_4b45a92ec8ce",
+      "label": "토바코",
+      "primary_sector_id": "sector_bbe116ac66fb",
+      "aliases": [
+        "Tobacco"
+      ]
+    },
+    {
+      "id": "industry_52be0fa5365d",
+      "label": "관리의료",
+      "primary_sector_id": "sector_830f277a0343",
+      "aliases": [
+        "Managed Health Care"
+      ]
+    },
+    {
+      "id": "industry_4950c3388854",
+      "label": "바이오테크놀로지",
+      "primary_sector_id": "sector_830f277a0343",
+      "aliases": [
+        "Biotechnology"
+      ]
+    },
+    {
+      "id": "industry_a8c62f57a3e3",
+      "label": "병원/간호 관리",
+      "primary_sector_id": "sector_830f277a0343",
+      "aliases": [
+        "Hospital/Nursing Management"
+      ]
+    },
+    {
+      "id": "industry_814405ec2702",
+      "label": "의료 산업 서비스",
+      "primary_sector_id": "sector_830f277a0343",
+      "aliases": [
+        "Services to the Health Industry"
+      ]
+    },
+    {
+      "id": "industry_4ce6939aa0e9",
+      "label": "의료 유통업체",
+      "primary_sector_id": "sector_830f277a0343",
+      "aliases": [
+        "Medical Distributors"
+      ]
+    },
+    {
+      "id": "industry_0b9a9217a845",
+      "label": "의료/간호 서비스",
+      "primary_sector_id": "sector_830f277a0343",
+      "aliases": [
+        "Medical/Nursing Services"
+      ]
+    },
+    {
+      "id": "industry_77f62756f6a6",
+      "label": "의약품: 기타",
+      "primary_sector_id": "sector_830f277a0343",
+      "aliases": [
+        "Pharmaceuticals: Other"
+      ]
+    },
+    {
+      "id": "industry_98bc8fc421bd",
+      "label": "의약품: 일반의약품",
+      "primary_sector_id": "sector_830f277a0343",
+      "aliases": [
+        "Pharmaceuticals: Generic"
+      ]
+    },
+    {
+      "id": "industry_f1f24f047ba3",
+      "label": "의약품: 주요",
+      "primary_sector_id": "sector_830f277a0343",
+      "aliases": [
+        "Pharmaceuticals: Major"
+      ]
+    },
+    {
+      "id": "industry_7199a819210d",
+      "label": "의학 전문 분야",
+      "primary_sector_id": "sector_830f277a0343",
+      "aliases": [
+        "Medical Specialties"
+      ]
+    },
+    {
+      "id": "industry_054418e45135",
+      "label": "카탈로그/전문 유통",
+      "primary_sector_id": "sector_830f277a0343",
+      "aliases": [
+        "Catalog/Specialty Distribution"
+      ]
+    }
+  ]
+}

@@ -559,7 +559,7 @@ def _gemini_generate(prompt, *, api_key, opener=urllib.request.urlopen):
 
 
 # Classification is optional metadata, never a translation/publication requirement.
-WIRE_TAXONOMY_PATH = Path(__file__).resolve().parent / "data" / "sector_theme.json"
+WIRE_TAXONOMY_PATH = Path(__file__).resolve().parent / "data" / "industry_taxonomy_v1.json"
 
 
 def _load_wire_taxonomy():
@@ -615,7 +615,20 @@ def _wire_classification(entry, title_en, taxonomy):
                 r"unchanged\s+at|at)\s+\d", title_en, re.I):
         return {}
     sectors = _resolve_wire_labels(entry.get("related_sectors"), taxonomy["sectors"])
-    themes = _resolve_wire_labels(entry.get("related_themes"), taxonomy["themes"], use_aliases=True)
+    candidates = taxonomy["themes"]
+    if taxonomy.get("classification") == "registered_sector_industry":
+        chosen={s["id"] for s in sectors}
+        resolved={}
+        for value in entry.get("related_themes") if isinstance(entry.get("related_themes"),list) else []:
+            hit=_resolve_wire_labels([value],candidates,use_aliases=True)
+            if not hit and chosen:
+                hit=_resolve_wire_labels([value],[i for i in candidates if i.get("primary_sector_id") in chosen],use_aliases=True)
+            for item in hit:resolved[item["id"]]=item
+        themes=list(resolved.values())
+        parents={i.get("primary_sector_id") for i in themes}
+        sectors=list({s["id"]:s for s in [*sectors,*[s for s in taxonomy["sectors"] if s["id"] in parents]]}.values())
+    else:
+        themes = _resolve_wire_labels(entry.get("related_themes"), candidates, use_aliases=True)
     # Do not turn a possibly related sector into a confirmed one automatically.
     sector_ids = {sector["id"] for sector in sectors}
     themes = [theme for theme in themes if not sector_ids or not theme.get("primary_sector_id")
@@ -632,18 +645,34 @@ def _wire_classification(entry, title_en, taxonomy):
     return result
 
 
-def _wire_taxonomy_instruction(taxonomy):
-    if not taxonomy:
+def _wire_taxonomy_instruction(taxonomy, evidence_rows=()):
+    if not taxonomy or taxonomy.get("classification") != "registered_sector_industry":
         return ""
-    sectors = " / ".join(s["label"] for s in taxonomy["sectors"])
-    return (
-        "기존 번역과 headline_keyword 규칙은 그대로 유지해. 별도로 각 항목에 "
-        "related_sectors(아래 산업명 중 직접 관련된 것), related_themes(구체적인 투자 테마명)를 "
-        "문자열 배열로 반환해. 제목의 사업·수요·공급·산업 정책에 명확한 근거가 있을 때만 "
-        "선택하고 단순 언급이나 예상 수혜 종목은 연결하지 마. 단순 금리·경제지표·지수·시세·환율·"
-        "일반 외교 뉴스는 산업으로 분류하지 마. 관련 근거가 없거나 불확실하면 각각 []로 반환해. "
-        "산업명: " + sectors + ". "
-    )
+    # Pass only directly mentioned registered candidates, not the full 129-item
+    # catalog on every request. No extra model call; non-matching labels remain
+    # unregistered rather than auto-classifying a company's entire profile.
+    evidence = " ".join(
+        str(row.get(field) or "")[:6000]
+        for row in evidence_rows if isinstance(row, dict)
+        for field in ("title", "title_en", "headline", "summary", "body")
+    ).casefold()
+    matches = []
+    for item in taxonomy["themes"]:
+        for name in [item["label"], *item.get("aliases", [])]:
+            term = name.casefold().strip()
+            if len(term) < 2:
+                continue
+            hit = (term in evidence if re.search(r"[가-힣]", term) else
+                   re.search(r"(?<![a-z0-9])"+re.escape(term)+r"(?![a-z0-9])", evidence))
+            if hit:
+                matches.append(item["label"])
+                break
+    matches = list(dict.fromkeys(matches))[:12]
+    sectors = ",".join(s["label"] for s in taxonomy["sectors"])
+    return (" 기사 내용에 직접 관련된 섹터(related_sectors)와 구체적인 업종(related_themes)을 배열로 반환해. "
+            "단순 종목 소속이 아니라 기사 자체의 내용 기준이며 관계가 없으면 []. "
+            "등록 섹터="+sectors+". "
+            + ("관련 업종명 참고="+",".join(matches)+". " if matches else ""))
 
 
 def _parse_gemini_wire_output(output, expected_ids, *, taxonomy=None, titles=None):
@@ -695,7 +724,7 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
             "한국 대통령을 가리키는 Lee(South Korea's Lee, South Korean President Lee, President Lee 등)는 이재명 대통령으로 표기해. "
             "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
             "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
-            + _wire_taxonomy_instruction(taxonomy)
+            + _wire_taxonomy_instruction(taxonomy, input_items)
             + "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
         )
         reservation, blocked_reason = _reserve_gemini_request(state, now, prompt, state_path)

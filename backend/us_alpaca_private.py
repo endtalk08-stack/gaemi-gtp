@@ -120,16 +120,13 @@ def cross_match(rows,tickers,title,keyword,category):
 # model guesses. This metadata is optional and not part of the article publication decision.
 TAXONOMY_FIELDS=("related_sectors","related_sector_ids","related_themes","related_theme_ids","taxonomy_version")
 
-def taxonomy_prompt():
+def taxonomy_prompt(evidence_rows=()):
     try:
         from backend.us_macro_news import _load_wire_taxonomy
         taxonomy=_load_wire_taxonomy()
         if not taxonomy:return {}, ""
-        names="|".join(row["label"] for row in taxonomy["sectors"])
-        instruction=("\n기존 기사 작성·발행 규칙은 그대로 유지. 각 항목에 별도로 "
-            "related_sectors(아래 산업명), related_themes(구체적 테마명) 문자열 배열을 추가. "
-            "기사의 사업·제품·공급·수요·산업 정책에 직접 근거가 있을 때만 분류. "
-            "단순 회사명·시세·추정 수혜로 분류하지 말고 불확실하면 각각 []. 산업명="+names)
+        from backend.us_macro_news import _wire_taxonomy_instruction
+        instruction=_wire_taxonomy_instruction(taxonomy,evidence_rows)
         return taxonomy,instruction
     except Exception:
         return {}, ""
@@ -137,7 +134,7 @@ def taxonomy_prompt():
 def request_payload(inputs):
     payload={"model":MODEL,"messages":[{"role":"system","content":PROMPT},{"role":"user","content":json.dumps(inputs,ensure_ascii=False)}],"max_completion_tokens":MAX_OUTPUT,"temperature":0.2,"reasoning_effort":"none","response_format":{"type":"json_object"},"stream":False}
     raw=json.dumps(payload,ensure_ascii=False).encode()
-    taxonomy, instruction=taxonomy_prompt()
+    taxonomy, instruction=taxonomy_prompt(inputs)
     if instruction:
         payload["messages"][0]["content"]=PROMPT+instruction
         return raw,json.dumps(payload,ensure_ascii=False).encode(),taxonomy
