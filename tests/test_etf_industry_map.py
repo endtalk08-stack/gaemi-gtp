@@ -369,7 +369,7 @@ class EtfIndustryMapTests(unittest.TestCase):
         with patch.object(api, "_get_us_industry_map_with_stocks", return_value=original) as load, \
              patch.object(api, "_start_featured_cap_refresh") as caps:
             selected = api.get_us_industry_stock_symbols()
-        load.assert_called_once_with("heatmap", resolve_featured=True)
+        load.assert_not_called()  # the registered universe no longer depends on a retired sector lookup
         caps.assert_called_once_with()
         self.assertEqual(selected, approved)
         self.assertEqual(len(selected), 35)
@@ -381,6 +381,30 @@ class EtfIndustryMapTests(unittest.TestCase):
         only = _industry_only_symbols(selected, top20)
         self.assertFalse(set(top20) & set(only))
         self.assertEqual(_industry_only_symbols(selected, {})["WMT"], "ND")
+
+    def test_registered_heatmap_survives_legacy_provider_failure_without_invented_rates(self):
+        from backend.providers.sector_map_registry import load_registry
+        from backend import us_quote_change
+        registry=load_registry()
+        with (patch.object(api,"_REGISTERED_MAP_LEGACY_RETRY",0),
+              patch.object(api,"_get_us_industry_map",side_effect=RuntimeError("provider_unavailable")) as catalog,
+              patch.object(api,"_get_us_industry_etf_quotes",return_value=[]),
+              patch.object(api,"_featured_rank_identities",return_value={}),
+              patch.object(api,"_featured_caps",return_value={}),
+              patch.object(api,"_us_close_get",return_value=None),
+              patch.object(api,"_targeted_live_quote",return_value=None),
+              patch.object(us_quote_change,"_session_open",return_value=False),
+              patch.dict(api._INDUSTRY_QUOTES,{},clear=True),patch.dict(api._TOP20_QUOTES,{},clear=True)):
+            result=api._get_us_industry_map_with_stocks("heatmap")
+            second=api._get_us_industry_map_with_stocks("heatmap")
+        catalog.assert_called_once()
+        self.assertEqual(result["broad_sector_version"],"registered-11-sector-v2")
+        self.assertEqual(len(result["broad_sectors"]),11)
+        self.assertEqual([g["name"] for g in result["broad_sectors"]],[g["label"] for g in registry["groups"]])
+        rows=[s for g in result["broad_sectors"] for s in g["stocks"]]
+        self.assertEqual(len(rows),33)
+        self.assertTrue(all(s["market_cap_source"]=="registered-selection" and s["change_pct"] is None for s in rows))
+        self.assertEqual(len(second["broad_sectors"]),11)
 
     def _fresh_caps_state(self):
         return patch.dict(api._FEATURED_CAPS, {"loaded": True, "day": None, "caps": {}, "done": set()})
