@@ -15,7 +15,7 @@
   const BITGET_SOXX_BASELINE = 'https://api.bitget.com/api/v2/mix/market/history-candles?productType=USDT-FUTURES&symbol=SOXXUSDT&granularity=1m&limit=3';
   const BITGET_SOXX_CANDLES = 'https://api.bitget.com/api/v2/mix/market/candles?productType=USDT-FUTURES&symbol=SOXXUSDT&granularity=5m&limit=60';
   const IDS = ['dollar-index', 'wti'];
-  const SYMBOLS = { 'dollar-index': 'DXY', wti: 'USOIL' };
+  const SYMBOLS = { 'dollar-index': 'DXY', wti: 'CLUSDT' };
   const state = {
     'dollar-index': { points: [], record: null, historyLoaded: false },
     wti: { points: [], record: null, historyLoaded: false },
@@ -31,7 +31,7 @@
   let treasuryRows = [], treasuryAt = 0;
   let kisTenYear = null;
   const kisAt = {}, kisBusy = new Set();
-  let timer = null, busy = false;
+  let timer = null, busy = null;
   const num = value => { const n = Number(value); return Number.isFinite(n) ? n : null; };
   function timeMs(value) {
     if (typeof value === 'number' && Number.isFinite(value)) return value < 1e12 ? value * 1000 : value;
@@ -78,7 +78,7 @@
     const chart = card.querySelector('.central-widget-card__sparkline');
     card.classList.toggle('central-widget-card--qqq-muted', !record?.fresh);
     if (price) price.textContent = record
-      ? (id === 'wti' || id === 'btc-usd' ? '$' : id === 'btc-krw' ? '₩' : '') + record.price.toLocaleString('en-US', { minimumFractionDigits: id === 'btc-krw' ? 0 : 2, maximumFractionDigits: id === 'btc-krw' ? 0 : 2 })
+      ? (id === 'btc-usd' ? '$' : id === 'btc-krw' ? '₩' : '') + record.price.toLocaleString('en-US', { minimumFractionDigits: id === 'btc-krw' ? 0 : 2, maximumFractionDigits: id === 'btc-krw' ? 0 : 2 })
       : '—';
     if (change) {
       const pct = id === 'sox' && record?.baselineTime !== soxxSessionStart(Date.now()) ? null : record?.changePct;
@@ -87,6 +87,7 @@
       change.classList.toggle('central-widget-card__kospi-change--down', Number.isFinite(pct) && pct < 0);
     }
     if (source) source.textContent = '';
+    if(id==='wti')card.title='CLUSDT · USDT 연동 시세'+(record?.asOf?' · '+record.asOf:'')+(record?.closed?' · 마감':!record?.fresh?' · 갱신 대기':'');
     if (KR_INDICES[id]) card.title = record
       ? '국내 지수 · ' + (record.asOf || '') + (record.fresh ? '' : ' · 마지막 확인 시세') : '국내 지수 시세 확인 중';
     if (id === 'sox') card.title = record
@@ -119,11 +120,12 @@
       state[id].points = state[id].points.slice(-120);
     } catch (_) { state[id].historyLoaded = false; }
   }
-  async function refresh() {
-    if (busy || document.hidden) return;
-    const active = IDS.filter(id => window.GaemiGTPWidgetDock?.isActive?.(id));
+  function refresh(forBroadcast=false) {
+    if (busy) return busy;
+    if (document.hidden) return;
+    const active = IDS.filter(id => window.GaemiGTPWidgetDock?.isActive?.(id) || (id==='wti' && forBroadcast));
     if (!active.length) return;
-    busy = true;
+    busy = (async()=>{
     try {
       const query = active.map(id => 'symbols=' + encodeURIComponent(SYMBOLS[id])).join('&');
       const ticks = await json(API + 'latest?' + query);
@@ -135,8 +137,8 @@
           continue;
         }
         const record = {
-          price, changePct: num(tick.dayDiffPercent),
-          fresh: fresh(tick), marketState: tick.marketState || null
+          price, changePct: tick.dayDiffPercent==null || tick.dayDiffPercent==='' ? null : num(tick.dayDiffPercent),
+          fresh: fresh(tick), marketState: tick.marketState || null, asOf: tick.timestamp, closed: tick.marketState==='closed', checkedAt: Date.now()
         };
         state[id].record = record;
         addPoint(id, price, tick.timestamp);
@@ -144,15 +146,18 @@
       }
       // The text-only broadcast cards do not need historical candles. Keep
       // the normal chart path intact when returning to standalone widgets.
-      await Promise.all(active.filter(id=>!document.querySelector('[data-market-indicator-widget="'+id+'"]')?.closest('[data-us-industry-market-strip], [data-market-group], [data-market-group-source]')).map(history));
+      await Promise.all(active.filter(id=>{const card=document.querySelector('[data-market-indicator-widget="'+id+'"]');return card&&!card.closest('[data-us-industry-market-strip], [data-market-group], [data-market-group-source]');}).map(history));
       active.forEach(paint);
     } catch (_) {
       active.forEach(id => {
         if (state[id].record) state[id].record.fresh = false;
         paint(id);
       });
-    } finally { busy = false; }
+    } finally { busy = null; }
+    })();return busy;
   }
+  function wtiSnapshot(){const q=state.wti.record,at=timeMs(q?.asOf);return q&&q.price>0&&Number.isFinite(q.changePct)&&at>0&&at<=Date.now()+5000&&Date.now()-at<=7*86400000?{...q}:null;}
+  async function readBroadcastWti(){if(busy)await busy;const q=wtiSnapshot();if(!q || Date.now()-q.checkedAt>=15000 || !(q.fresh||q.closed))await refresh(true);return wtiSnapshot();}
   async function readCrypto(id) {
     if (id !== 'btc-usd') return json('/market/bitcoin?currency=' + CRYPTO[id]);
     const payload = await json(BITGET_BTC);
@@ -374,5 +379,5 @@
   window.setInterval(() => { if (!document.hidden) void refreshTreasury(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refresh(); void refreshCrypto(); void refreshKis(); void refreshSox(); void refreshTreasury(); void refreshKrIndices(); } });
   window.addEventListener('gaemi:widget-change', mount);
-  window.GaemiGTPMarketIndicators = { mount, refresh, refreshCrypto, refreshKis, refreshSox, refreshTreasury, refreshKrIndices };
+  window.GaemiGTPMarketIndicators = { mount, refresh, refreshCrypto, refreshKis, refreshSox, refreshTreasury, refreshKrIndices, readBroadcastWti, wtiSnapshot };
 }());

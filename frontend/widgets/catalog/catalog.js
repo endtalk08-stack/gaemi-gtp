@@ -7,7 +7,8 @@
 
   const ALL_WIDGETS = Object.freeze({
     'qqq': { title: 'QQQ', icon: 'chart-no-axes-combined', description: '나스닥100 ETF 실시간 시세', defaultPlacement: 'center' },
-    'gold': { title: '금', icon: 'chart-no-axes-combined', description: '국제 금 현물 원화 환산 시세', defaultPlacement: 'center' },
+    'gold': { title: '금', icon: 'chart-no-axes-combined', description: '금 USDT 연동 실시간 시세', defaultPlacement: 'center' },
+    'copper': { title: '구리 USDT', icon: 'chart-no-axes-combined', description: '구리 USDT 연동 시세', defaultPlacement: 'center' },
     'usdkrw': { title: '달러/원', icon: 'chart-no-axes-combined', description: '미국 달러 원화 환율', defaultPlacement: 'center' },
     'spy': { title: 'SPY', icon: 'chart-no-axes-combined', description: 'S&P 500 ETF 실시간 시세', defaultPlacement: 'center' },
     'dia': { title: 'DIA', icon: 'chart-no-axes-combined', description: '다우 ETF 실시간 시세', defaultPlacement: 'center' },
@@ -31,7 +32,7 @@
     'kospi-index': { title: '코스피', icon: 'chart-no-axes-combined', description: '기존 국내 지수 시세 · 코스피', defaultPlacement: 'center' },
     'us-2y': { title: '미국 2년물', icon: 'chart-no-axes-combined', description: '미국 2년물 국채 금리', defaultPlacement: 'center' },
     'us-10y': { title: '미국 10년물', icon: 'chart-no-axes-combined', description: '미국 10년물 국채 금리', defaultPlacement: 'center' },
-    'wti': { title: 'WTI 유가', icon: 'chart-no-axes-combined', description: 'WTI 원유 실시간 시세', defaultPlacement: 'center' },
+    'wti': { title: 'WTI 유가', icon: 'chart-no-axes-combined', description: 'WTI USDT 연동 실시간 시세', defaultPlacement: 'center' },
     'watchlist': { title: '관심종목', icon: 'star', description: '뉴스에서 관심등록한 종목 (뉴스 키워드)', defaultPlacement: 'left' },
   });
   // 뉴스 페이지에만 있는 위젯. 방송 페이지 위젯 목록에는 안 보인다(저장값은 남는다).

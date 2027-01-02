@@ -217,7 +217,7 @@
     }
     return true;
   }
-  const market=[['sox','반도체'],['nasdaq','나스닥 선물'],['kospi','코스피'],['kosdaq','코스닥'],['usdkrw','달러/원'],['btc-krw','비트코인'],['wti','유가'],['gold','금']];
+  const market=[['sox','반도체'],['nasdaq','나스닥 선물'],['kospi','코스피'],['kosdaq','코스닥'],['usdkrw','달러/원'],['btc-krw','비트코인'],['wti','유가 USDT'],['gold','금 USDT'],['copper','구리 USDT']];
   let marketQuotes={}, lastRead=0, pending=null, observer=null;
   function fit(root){
     if(!root.isConnected)return;
@@ -284,20 +284,13 @@
       if(id==='kospi'||id==='kosdaq')continue;
       const t=root.querySelector('[data-quote-id="'+id+'"]');if(!t)continue;
       const q=marketQuotes[id];if(!q){t.querySelector('.krbd-price').textContent='—';t.querySelector('.krbd-rate').textContent='—';color(t,null);t.title='확인된 시세 없음';continue;}
-      t.querySelector('.krbd-price').textContent=finite(q.price)?q.price.toLocaleString('en-US',{maximumFractionDigits:2}):'—';
+      t.querySelector('.krbd-price').textContent=finite(q.price)?q.price.toLocaleString('en-US',{maximumFractionDigits:id==='copper'?3:2}):'—';
       t.querySelector('.krbd-rate').textContent=fmt(q.changePct);
       color(t,q.changePct);t.title=(q.closed?'확인된 마감 시세 · ':q.fresh===false?'마지막 확인 시세 · 갱신 지연 · ':'')+(q.asOf?'기준 '+q.asOf:'');
     }fit(root);
   }
   async function json(url){const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(7000)});if(!r.ok)throw Error('quote');return r.json();}
   const val=v=>v!=null&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
-  function validTick(t){
-    if(val(t?.mid)<=0||val(t?.dayDiffPercent)===null)return false;
-    if(t.marketState==='closed')return true;
-    const raw=t.timestamp, ts=val(raw), at=ts!==null?(ts<1e12?ts*1000:ts):Date.parse(raw);
-    const age=val(t.quoteAgeSeconds);
-    return t.stale!==true&&(age!==null?age>=0&&age<=90:Number.isFinite(at)&&Date.now()-at>=-5000&&Date.now()-at<=90000);
-  }
   function applyVisibleMarket(root){
     if(root.isConnected&&root.dataset.layout==='broadcast-dashboard'&&!root.closest('[hidden]'))applyMarket(root);
   }
@@ -315,11 +308,10 @@
       (async()=>{const d=await json('/market/us-etf-quotes?indicator=sox');if(!d.ok||d.indicator!=='sox'||!finite(d.price)||d.price<=0||d.stale)return;
         publish('sox',{price:d.price,changePct:d.change_pct,asOf:d.as_of});})(),
       (async()=>{const d=await json('/market/bitcoin?currency=KRW');if(d.ok&&d.currency==='KRW'&&val(d.price)>0&&Date.now()-Date.parse(d.quote_at)<90000&&Date.now()-Date.parse(d.quote_at)>=-5000)publish('btc-krw',{price:val(d.price),changePct:val(d.change_pct),asOf:d.quote_at});})(),
-      (async()=>{const d=await json('https://biquote.io/api/latest?symbols=USOIL');
-        const t=d.USOIL;if(validTick(t))publish('wti',{price:val(t.mid),changePct:val(t.dayDiffPercent),asOf:t.timestamp});})(),
+      (async()=>{const adapter=window.GaemiGTPMarketIndicators;const cached=adapter?.wtiSnapshot?.();if(cached)publish('wti',cached);const q=await adapter?.readBroadcastWti?.();if(q)publish('wti',q);})(),
       (async()=>{
         const adapter=window.GaemiGTPMarketQuoteWidgets;
-        const publishShared=quotes=>{for(const id of ['usdkrw','gold'])if(quotes?.[id])publish(id,quotes[id]);};
+        const publishShared=quotes=>{for(const id of ['usdkrw','gold','copper'])if(quotes?.[id])publish(id,quotes[id]);};
         publishShared(adapter?.broadcastSnapshot?.());
         publishShared(await adapter?.readBroadcastQuotes?.());
       })()
@@ -401,10 +393,9 @@
       return;
     }
     for(const [id,name] of market){
-      const b=data.benchmarks.find(x=>x.id===id),q=marketQuotes[id];
+      const b=['gold','wti','copper'].includes(id)?null:data.benchmarks.find(x=>x.id===id),q=marketQuotes[id];
       const t=tile(name,b?.change_pct??q?.changePct,undefined,id,b?.price??q?.price??null);top.append(t);
     }
-    const empty=el('div','krbd-market-placeholder','X');empty.setAttribute('aria-label','미연결 시장지표');top.append(empty);
     center.append(top,groupRow(selected.slice(0,5),data.fixed_quotes),groupRow(selected.slice(5),data.fixed_quotes));
     root.replaceChildren(side(data.items.slice(0,3)),center,side(data.weak_items));
     fit(root);

@@ -2394,8 +2394,8 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
   assert.ok([...root.querySelectorAll('.krbd-group-head')].some(h=>h.textContent==='AI·소프트웨어'&&h.title==='AI·소프트웨어'));
   const boardCss=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
   assert.doesNotMatch(boardCss,/\.kr-sector-grid\[data-layout="broadcast-dashboard"\]\{min-width:900px/);
-  assert.equal(root.querySelectorAll('.krbd-markets .krbd-tile').length,8);
-  assert.equal(root.querySelector('.krbd-market-placeholder').textContent,'X');
+  assert.equal(root.querySelectorAll('.krbd-markets .krbd-tile').length,9);
+  assert.ok(root.querySelector('.krbd-markets [data-quote-id="copper"]'));assert.equal(root.querySelector('.krbd-market-placeholder'),null);
   assert.equal(root.querySelector('.krbd-markets [data-quote-id="us-10y"]'),null);
   assert.equal(root.querySelectorAll('.krbd-side-group').length,6);
   assert.ok(parseFloat(root.querySelector('.krbd-side-head').style.fontSize)>23,'side heading uses available cell height');
@@ -2519,18 +2519,19 @@ test('domestic market feeds paint independently and retain verified values acros
     if(url.includes('biquote.io')) {
       if(url.includes('USDKRW')){
         fxCalls++;
-        assert.ok(url.includes('XAUUSD'));
-        assert.ok(!url.includes('USOIL'),'use the same FX/gold request as the existing market adapter');
+        assert.ok(url.includes('XAUUSDT')&&url.includes('COPPERUSDT'));
+        assert.ok(!url.includes('USOIL')&&!url.includes('CLUSDT'),'FX and metal quotes use existing shared batch');
         if(rejectFx)return {ok:false};
-        return {ok:true,json:async()=>({USDKRW:quote(1333.55,-.31),XAUUSD:quote(3636.67,.84)})};
+        return {ok:true,json:async()=>({USDKRW:quote(1333.55,-.31),XAUUSDT:quote(3636.67,.84),COPPERUSDT:quote(6.009,-.431)})};
       }
-      assert.ok(url.includes('USOIL'));
-      return {ok:true,json:async()=>({USOIL:quote(80,-4.02)})};
+      assert.ok(url.includes('CLUSDT'));
+      return {ok:true,json:async()=>({CLUSDT:quote(91.115,12.758)})};
     }
     if(url.includes('indicator=sox'))return slow;
     return {ok:false};
   };
   w.eval(readFileSync('frontend/widgets/market-quotes/market-quotes-widget.js','utf8'));
+  w.eval(readFileSync('frontend/widgets/market-indicators/market-indicators-widget.js','utf8'));
   w.eval(readFileSync('frontend/widgets/industry/kr-broadcast-dashboard.js','utf8'));
   const dash=w.GaemiGTPKrBroadcastDashboard;
   const row=(rank,pct)=>({rank,name:'업종'+rank,code:String(rank),market_name:'코스피',change_pct:pct,stocks:[]});
@@ -2541,8 +2542,11 @@ test('domestic market feeds paint independently and retain verified values acros
     await new Promise(resolve=>setTimeout(resolve,20));
     const rate=id=>root.querySelector('[data-quote-id="'+id+'"] .krbd-rate').textContent;
     assert.equal(rate('usdkrw'),'-0.31%');
-    assert.equal(rate('wti'),'-4.02%');
-    assert.equal(rate('gold'),'+0.53%');
+    assert.equal(rate('wti'),'+12.76%');
+    assert.equal(rate('gold'),'+0.84%');
+    assert.equal(rate('copper'),'-0.43%');
+    assert.equal(rate('gold'), '+'+w.GaemiGTPMarketQuoteWidgets.broadcastSnapshot().gold.changePct.toFixed(2)+'%');
+    assert.equal(rate('wti'), '+'+w.GaemiGTPMarketIndicators.wtiSnapshot().changePct.toFixed(2)+'%');
     assert.ok(root.querySelector('[data-quote-id="gold"]').title.includes('마감 시세'));
     assert.equal(rate('sox'),'—','slow feed has not finished');
     assert.equal(fxCalls,1,'prefetch and paint share one request');
@@ -4151,7 +4155,9 @@ test('broadcast grouped market quotes preserve exactly one adapter and the saved
     assert.equal(card(id).parentElement.hidden,true);assert.equal(dock.isActive(id),true);
   }
   assert.deepEqual(Array.from(dock.getActiveIds()),active);
-  assert.equal(card('gold').hasAttribute('data-market-group'),false);
+  assert.deepEqual(cells('gold'),['gold','copper']);
+  assert.equal(card('copper').parentElement.hidden,true);assert.equal(dock.isActive('copper'),true);
+  assert.deepEqual(Array.from(card('gold').querySelectorAll('.gtp-market-group-title span'),n=>n.textContent),['금 USDT','구리 USDT']);
   const mirrored=id=>d.querySelector('[data-market-group-cell="'+id+'"] .gtp-market-group-values');
   w.dispatchEvent(new w.CustomEvent('gaemi:qqq-quote',{detail:{quote:{symbol:'QQQ',price:661.93,change_pct:-1.15,received_at_ms:Date.now(),stale:false}}}));
   w.dispatchEvent(new w.CustomEvent('gaemi:market-etf-quotes',{detail:{items:[{symbol:'SPY',price:660.05,change_pct:0.42,received_at_ms:Date.now(),stale:false},{symbol:'DIA',price:440.50,change_pct:-0.24,received_at_ms:Date.now(),stale:false}]}}));
