@@ -18,7 +18,7 @@ test('Dollar Index and WTI use the BiQuote live quote feed and existing movable 
       ok: true,
       json: async () => ({
         DXY: { mid: 100.2, dayDiffPercent: 0.3, timestamp: new Date().toISOString(), marketState: 'closed', stale: true, quoteAgeSeconds: 600 },
-        USOIL: { mid: 62.5, dayDiffPercent: -0.4, timestamp: new Date().toISOString(), marketState: 'closed', stale: true, quoteAgeSeconds: 600 }
+        CLUSDT: { mid: 62.5, dayDiffPercent: -0.4, timestamp: new Date().toISOString(), marketState: 'closed', stale: true, quoteAgeSeconds: 600 }
       })
     };
     if (String(url).includes('/ohlc?')) return { ok: true, json: async () => ({ bars: [] }) };
@@ -35,7 +35,7 @@ test('Dollar Index and WTI use the BiQuote live quote feed and existing movable 
     const card = w.document.querySelector('[data-central-widget-id="' + id + '"]');
     assert.ok(card);
     assert.ok(card.classList.contains('central-widget-card--kospi'));
-    assert.equal(card.querySelector('.central-widget-card__kospi-title span').textContent, id === 'dollar-index' ? 'DXY 달러인덱스' : 'WTI 유가');
+    assert.equal(card.querySelector('.central-widget-card__kospi-title span').textContent, id === 'dollar-index' ? 'DXY 달러인덱스' : '유가 USDT');
     assert.ok(card.querySelector('[data-market-indicator-value]'));
   }
   assert.equal(w.GaemiGTPWidgetCatalog.vix, undefined);

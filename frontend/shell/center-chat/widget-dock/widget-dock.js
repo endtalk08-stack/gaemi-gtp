@@ -36,12 +36,13 @@
   const MARKET_GROUPS = Object.freeze({
     'us-10y': ['us-2y','us-10y'],
     qqq: ['qqq','spy','dia'],
+    gold: ['gold','copper'],
     usdkrw: ['dollar-index','usdkrw'],
     'kospi-index': ['kospi-index','kosdaq-index','night-futures']
   });
   const MARKET_GROUP_NAMES = Object.freeze({
     'us-10y':'미국 10년물','us-2y':'미국 2년물',qqq:'QQQ',spy:'SPY',dia:'DIA',
-    'dollar-index':'달러인덱스',usdkrw:'달러/원','kospi-index':'코스피','kosdaq-index':'코스닥','night-futures':'야간'
+    gold:'금 USDT',copper:'구리 USDT','dollar-index':'달러인덱스',usdkrw:'달러/원','kospi-index':'코스피','kosdaq-index':'코스닥','night-futures':'야간'
   });
   function marketGroupingEnabled() {
     return window.GaemiGTPPageMode === 'broadcast' && !onEditorialPage();
@@ -1256,7 +1257,7 @@
       if(id==='night-futures') return `<article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="night-futures" data-night-futures-widget><div class="central-widget-card__kospi-title"><span>야간</span></div><div class="central-widget-card__kospi-body"><div class="central-widget-card__kospi-copy"><div class="central-widget-card__kospi-row central-widget-card__kospi-market"><strong data-night-futures-price>—</strong><span class="central-widget-card__kospi-change" data-night-futures-change>—</span></div></div></div></article>`;
       if (['dollar-index', 'wti', 'us-2y', 'us-10y', 'sox', 'btc-usd', 'btc-krw','kospi-index','kosdaq-index'].includes(id)) {
         const meta = catalog()[id];
-        const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: 'WTI 유가', sox: '반도체 USDT', 'btc-usd': '비트코인 USD', 'btc-krw': 'BTC/KRW', 'kospi-index':'코스피', 'kosdaq-index':'코스닥', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
+        const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: '유가 USDT', sox: '반도체 USDT', 'btc-usd': '비트코인 USD', 'btc-krw': 'BTC/KRW', 'kospi-index':'코스피', 'kosdaq-index':'코스닥', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
         return `
         <article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="${escapeHtml(id)}" data-market-indicator-widget="${escapeHtml(id)}">
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="${escapeHtml(id)}" onclick="window.GaemiGTPWidgetDock.remove('${escapeHtml(id)}')" aria-label="${escapeHtml(meta.title)} 위젯 삭제" title="위젯 삭제">
@@ -1290,18 +1291,18 @@
           <div class="central-widget-card__kospi-body"><div class="central-widget-card__kospi-copy"><div class="central-widget-card__kospi-row central-widget-card__kospi-market"><strong data-kospi-price data-nasdaq-futures-price>—</strong><span class="central-widget-card__kospi-change" data-kospi-change data-nasdaq-futures-change>—</span></div></div></div>
         </article>`;
       }
-      if (id === 'qqq' || id === 'spy' || id === 'dia' || id === 'gold' || id === 'usdkrw') {
-        const isQuoteWidget = id === 'gold' || id === 'usdkrw';
+      if (id === 'qqq' || id === 'spy' || id === 'dia' || id === 'gold' || id === 'copper' || id === 'usdkrw') {
+        const isQuoteWidget = ['gold','copper','usdkrw'].includes(id);
         const isEtf = id !== 'qqq';
-        const symbol = id === 'gold' ? '금' : id === 'usdkrw' ? '달러/원' : id.toUpperCase();
-        const marketName = id === 'gold' ? '금 현물 · 원/g' : id === 'usdkrw' ? 'USD/KRW' : id === 'spy' ? 'S&P 500' : id === 'dia' ? '다우' : '나스닥';
+        const symbol = id === 'gold' ? '금 USDT' : id === 'copper' ? '구리 USDT' : id === 'usdkrw' ? '달러/원' : id.toUpperCase();
+        const marketName = id === 'gold' ? 'XAUUSDT' : id === 'copper' ? 'COPPERUSDT' : id === 'usdkrw' ? 'USD/KRW' : id === 'spy' ? 'S&P 500' : id === 'dia' ? '다우' : '나스닥';
         return `
-        <article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="${escapeHtml(id)}" ${id === 'gold' || id === 'usdkrw' ? 'data-market-quote-widget="' + id + '"' : ''}>
+        <article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="${escapeHtml(id)}" ${isQuoteWidget ? 'data-market-quote-widget="' + id + '"' : ''}>
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="${escapeHtml(id)}" onclick="window.GaemiGTPWidgetDock.remove('${escapeHtml(id)}')" aria-label="${symbol} 위젯 삭제" title="위젯 삭제">
             <i data-lucide="x" class="w-3 h-3"></i>
           </button>
           <div class="central-widget-card__kospi-title"><span>${symbol}</span><span class="central-widget-card__kospi-market-name">${marketName}</span></div>
-          <div class="central-widget-card__kospi-body" aria-label="${symbol} ${id === 'gold' || id === 'usdkrw' ? '시세 흐름' : '실시간 체결가 차트'}">
+          <div class="central-widget-card__kospi-body" aria-label="${symbol} ${isQuoteWidget ? '시세 흐름' : '실시간 체결가 차트'}">
             <svg class="central-widget-card__sparkline" viewBox="0 0 72 28" preserveAspectRatio="none" aria-hidden="true">
               <defs>
                 <linearGradient id="${isEtf ? id : 'kospi'}SparklineGradient" x1="0" y1="0" x2="0" y2="1">
@@ -1397,7 +1398,7 @@
     if (window.lucide) window.lucide.createIcons();
     if (marketWidgetActive('qqq')) updateQqqCard();
     if (marketWidgetActive('night-futures')) updateNightFuturesCard();
-    if (marketWidgetActive('gold') || marketWidgetActive('usdkrw')) {
+    if (marketWidgetActive('gold') || marketWidgetActive('copper') || marketWidgetActive('usdkrw')) {
       window.GaemiGTPMarketQuoteWidgets?.mount?.();
     }
     if (['us-2y', 'us-10y', 'dollar-index', 'vix', 'wti', 'sox', 'btc-usd', 'btc-krw','kospi-index','kosdaq-index'].some(marketWidgetActive)) {
