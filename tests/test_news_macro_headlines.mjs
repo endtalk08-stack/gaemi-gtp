@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { cleanItems as cleanHeadlines, onRequestGet as getHeadlines } from '../functions/news/headlines.js';
-import { onRequestGet as getMacroNews } from '../functions/news/macro/us.js';
+import { onRequestGet as getMacroNews, withRelatedIndustryMarket } from '../functions/news/macro/us.js';
 import { readUsSectorWhyUp } from '../functions/_lib/us-sector-why-up.js';
 
 const now = Date.now();
@@ -211,6 +211,8 @@ test('upper headline keeps market wire and market/industry; lower headline takes
       load: async () => {},
       newsItems: () => [
         { source: '개미지티피', category: '지표', keyword: '재정수지 예상 상회', published_at: stamp(3) },
+        {source:'개미지티피',main_category:'업종',category:'왜 올랐어?',sector_name:'반도체',keyword:'수요 증가로 상승',published_at:stamp(15)},
+        {source:'개미지티피',main_category:'섹터',category:'정책',sector_name:'우주항공',keyword:'위성 수요 확대',published_at:stamp(16)},
         { source: '개미지티피', provider: 'Reuters', category: '금리', keyword: '연준 금리 동결 전망', markets: [], published_at: stamp(13) },
         { source: '개미지티피', provider: 'Reuters', category: '국제', keyword: '벨기에 총리 사임', markets: [], published_at: stamp(14) },
         { source: '개미지티피', category: '실적', tickers: ['$TSLA'], title: '키워드 없는 자체뉴스', published_at: stamp(1) },
@@ -272,7 +274,7 @@ test('upper headline keeps market wire and market/industry; lower headline takes
   ]);
   assert.deepEqual(Array.from(window.GaemiGTPHeadlines.securitiesItems(), item => item.title), [
     '오라클, 오픈AI와 데이터센터 계약', '디즈니 목표주가 상향', '애플 EPS 예상치 7.3% 상회',
-    '엔비디아 신제품 공개', '테슬라 로보택시 일정 지연'
+    '엔비디아 신제품 공개', '테슬라 로보택시 일정 지연','반도체 수요 증가로 상승','우주항공 위성 수요 확대'
   ]);
   assert.ok(!requested.includes('/news/securities-headlines'), 'the lower ticker no longer requests Google RSS headlines');
   assert.deepEqual(requested, ['/news/headlines']);
@@ -727,3 +729,5 @@ test('Alpaca shared middle classifications retain independent stock main categor
   const trade=data.items.find(row=>row.id==='macro:'+rows[1].id);
   assert.equal(trade.category,'수급');assert.deepEqual(trade.tickers,['PLTR']);
 });
+
+test('semiconductor market relations follow article industry, not stock tags',()=>{const b={source:'개미지티피',markets:[],related_themes:['반도체']};assert.deepEqual(withRelatedIndustryMarket({...b,main_category:'종목',category:'정책'}).markets,['필라델피아 반도체']);assert.deepEqual(withRelatedIndustryMarket({...b,main_category:'업종',market:'us'}).markets,['필라델피아 반도체']);assert.deepEqual(withRelatedIndustryMarket({...b,main_category:'종목',category:'재무'}).markets,[]);assert.deepEqual(withRelatedIndustryMarket({...b,main_category:'업종',market:'kr'}).markets,[]);});

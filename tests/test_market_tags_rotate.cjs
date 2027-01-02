@@ -388,3 +388,5 @@ test('whole-provider market stories carry their verified oil issue without alter
  assert.equal(cards.gold,undefined);
  dom.window.close();
 });
+
+test('explicit industry-linked headline reaches the semiconductor widget',()=>{const dom=new JSDOM('',{runScripts:'outside-only'}),w=dom.window,now=Date.now();w.eval(read('frontend/widgets/market-tags/market-tags.js'));const row={source:'개미지티피',main_category:'종목',category:'정책',article_format:'ai_body',market_relation:'industry',keyword:'AI 칩 수출 규제',issues:['AI 칩 수출 규제'],markets:['필라델피아 반도체'],published_at:new Date(now-60000).toISOString()};const cards=w.GaemiGTPMarketTags.tagsByCard([row,{...row,market_relation:undefined,issues:['개별 기업']}],now);assert.deepEqual(Array.from(cards.sox,x=>x.tag),['AI 칩 수출 규제']);dom.window.close();});
