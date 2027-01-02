@@ -3,7 +3,7 @@
   'use strict';
   const AI_CATEGORY = '움직임';
   const WHY_UP = '왜 올랐어?', WHY_DOWN = '왜 하락했어?';
-  // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
+  // 대분류 (always one row); all configured middle filters are available under every non-전체 tab.
   const MAIN = ['전체','속보','시장','업종','테마','종목'];
   const SUBS = {
     // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 기술적 -> 움직임 -> 수급 -> 회사 소식.
@@ -12,7 +12,7 @@
     // 비트코인 칸은 이름만 가상자산(민재 2026-12-19). 분류 기준은 그대로, 관련 시장 이름 '비트코인'도 그대로.
     '시장': ['지수','가상자산','지표','금리','정책','국제','원자재']
   };
-  SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장']];   // 전체 lists every 소분류
+  SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장'], '경제', 'ETF']; // Shared middle-filter vocabulary; not article reclassification.
   // Category names already stored with articles (older and longer ones) -> current 소분류.
   const LEGACY = {'실적 발표':'실적','실적 전망':'실적','실적·가이던스':'실적','증권사 평가':'투자의견',
     '계약·수주':'계약','계약·제휴':'계약','제품·기술':'제품','재무·주주환원':'재무','인수합병·경영':'인수합병',
@@ -706,7 +706,7 @@
     // Only article-analysis labels from the canonical projection; inferred
     // company classifications must never appear as the article's subject.
     const labels=kind=>item.related_classifications?articleTaxonomyLabels(item,kind):[];
-    const ref=replayRef(item),checked=replaySelection.has(ref);
+    const ref=replayRef(item),order=[...replaySelection.keys()].indexOf(ref)+1,checked=order>0;
     const row=`<button type="button" class="gnw-item${item.ai?' gnw-ai-item':''}" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row"><div class="gnw-list-heading">
         ${time?`<time class="gnw-list-time">${escape(time)}</time>`:''}
@@ -718,7 +718,7 @@
         ${labels('industry').map(label=>` <span class="gnw-list-industry">${escape(label)}</span>`).join('')}
       </div></div></button>`;
     if(!selectionAvailable()||!item.id||!Number.isFinite(Date.parse(item.published_at)))return row;
-    return `<div class="gnw-selectable-row${checked?' is-selected':''}">${row}<button type="button" data-gnw-select="${escape(ref)}" class="gnw-select-article" aria-label="${checked?'재방송 선택 해제':'재방송 기사 선택'}" aria-pressed="${checked}" ${broadcast.running?'disabled':''}>${checked?'✓':'□'}</button></div>`;
+    return `<div class="gnw-selectable-row${checked?' is-selected':''}">${row}<button type="button" data-gnw-select="${escape(ref)}" class="gnw-select-article" aria-label="${checked?'재방송 '+order+'번 선택 해제':'재방송 기사 선택'}" aria-pressed="${checked}" ${broadcast.running?'disabled':''}>${checked?order:'□'}</button></div>`;
   }
   // ---- 분석 tab: 개미지티피 articles on the daily US TOP20, shown like any news ----
   const ai = () => window.GaemiGTPUsNewsAi;
@@ -1968,7 +1968,16 @@
   }
   function repeatBroadcastRows() {
     const now = Date.now();
-    const rows=broadcast.selectedReplay?allBroadcastRows().filter(item=>broadcast.selectedReplay.has(replayRef(item))):broadcastRows();
+    let rows;
+    if(broadcast.selectedReplay){
+      // Resolve exact article identities in click order, not feed timestamp order.
+      const byRef=new Map();
+      for(const item of allBroadcastRows()){
+        const ref=replayRef(item);
+        if(!byRef.has(ref))byRef.set(ref,item);
+      }
+      rows=broadcast.selectedReplay.map(ref=>byRef.get(ref)).filter(Boolean);
+    }else rows=broadcastRows();
     return rows.filter(item => now - stamp(item) < BROADCAST_REPEAT_WINDOW_MS && (!broadcast.selectedReplay||stamp(item)<=now));
   }
   function scheduleBroadcastRepeat(delay = BROADCAST_REPEAT_GAP_MS) {
@@ -2002,7 +2011,7 @@
     const mode = IS_BROADCAST_PAGE && options.source==='header' ? 'live' : broadcast.mode;
     broadcast.source=IS_BROADCAST_PAGE&&options.source==='header'?'header':'widget';
     broadcast.activeMode=mode;
-    broadcast.selectedReplay=mode==='repeat' && broadcast.source!=='header' && !options.story && !options.selectedDeskArticle && replaySelection.size?new Set(replaySelection.keys()):null;
+    broadcast.selectedReplay=mode==='repeat' && broadcast.source!=='header' && !options.story && !options.selectedDeskArticle && replaySelection.size?[...replaySelection.keys()]:null;
     if(IS_BROADCAST_PAGE)window.GaemiGTPReplySpeech?.stop?.();
     broadcast.running = true;
     syncAiRefresh();
@@ -2043,7 +2052,8 @@
         return {ok:true,code:'ready',running:true};
       }
       // Every article present now counts as seen, so only later arrivals are read as new.
-      const repeatKeys = isRepeatMode(mode) ? new Set(repeatBroadcastRows().map(broadcastKey)) : null;
+      const repeatRows = isRepeatMode(mode) ? repeatBroadcastRows() : [];
+      const repeatKeys = isRepeatMode(mode) && !broadcast.selectedReplay ? new Set(repeatRows.map(broadcastKey)) : null;
       const rows = allBroadcastRows();
       for (const item of rows) {
         const key = broadcastKey(item);
@@ -2051,6 +2061,7 @@
         broadcast.seenKeys.add(key);
         if (repeatKeys?.has(key)) broadcast.queue.push(item);
       }
+      if(broadcast.selectedReplay)broadcast.queue.push(...repeatRows);
       broadcast.ready = true;
       if (broadcast.queue.length) void drainBroadcastQueue();
       else if (broadcast.selectedReplay) { stopBroadcast();return {ok:false,code:'no_story',running:false}; }
@@ -2141,17 +2152,14 @@
   });
   window.addEventListener('gaemi:widget-change', syncAiRefresh);
 
-  // Main categories stay on one line. Only the chosen category exposes
-  // its own middle labels; sector/industry have no dropdown.
+  // All non-전체 tabs expose the same configured filters, even on a day with
+  // no corresponding articles. Also retain any real middle label supplied by
+  // the feed. A filter never changes the article's saved main classification.
   function selectedSubcategories() {
     if(selected==='전체')return [];
-    if(selected==='종목')return SUBS['종목'];
-    const rows=[...currentItems(),...(ai()?.newsItems()||[])].filter(item=>eligibleNews(item)&&inCategory(item,{selected,sub:'',taxonomySelection:''}));
-    const present=new Set(rows.flatMap(item=>[subOf(item),movementFilter(item)]).filter(x=>x&&x!==selected&&x!=='속보'));
-    if(sub)present.add(sub);
-    if(selected==='시장')return [...new Set([...SUBS['시장'],...present])];
-    const preferred=[...new Set([...SUBS['시장'],...SUBS['종목']])];
-    return [...preferred.filter(x=>present.has(x)),...Array.from(present).filter(x=>!preferred.includes(x))];
+    const rows=[...currentItems(),...(ai()?.newsItems()||[])].filter(item=>eligibleNews(item));
+    const observed=rows.flatMap(item=>[subOf(item),movementFilter(item)]).filter(x=>x&&!MAIN.includes(x));
+    return [...new Set([...SUBS['전체'],...observed,...(sub?[sub]:[])])];
   }
   function renderList(host) {
     const existingControl=host.querySelector(".gnw-tabbar > .gnw-broadcast-settings");
