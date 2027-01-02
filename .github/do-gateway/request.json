@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-https.service"}
+{"operation":"run","path":"ops/do-gateway/verify_news_map_exclusions_20270102.py","request_id":"news_map_exclusions_20270102_1414","timeout":90}
