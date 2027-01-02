@@ -1,0 +1,45 @@
+"""Read-only Chrome layout fixture: real broadcast CSS and dock code, no market requests."""
+from pathlib import Path
+from html.parser import HTMLParser
+import shutil
+import subprocess
+import tempfile
+import json
+
+ROOT = Path(__file__).resolve().parents[1]
+HTML = "<!doctype html><html class=\"dark\" data-broadcast-market-layout><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><link rel=\"stylesheet\" href=\"__THEME__\"><link rel=\"stylesheet\" href=\"__DOCKCSS__\"><style>body{margin:0;background:#101114;color:#dcdde1;font-family:Arial,\"Noto Sans CJK KR\",sans-serif}#centralWidgetDock{width:450px;margin:0 auto;background:#101114;container-type:inline-size}#centralWidgetDockBody{display:flex!important;flex-direction:column;gap:8px!important;width:100%}.central-widget-card--kospi {width:100%;padding-right:28px;background:transparent!important}#metrics{font-size:11px;white-space:pre-wrap;color:white} @media(max-width:450px){#centralWidgetDock{width:100%}}</style></head><body><main id=\"mainContent\"><section id=\"centralWidgetDock\"><div id=\"centralWidgetDockBody\"></div></section></main><pre id=\"metrics\"></pre><script>window.GaemiGTPPageMode='broadcast';window.fetch=async()=>({ok:false});window.setInterval=()=>0;localStorage.setItem('gaemiGTP_central_widget_dock_broadcast_v2',JSON.stringify(['us-10y','qqq','usdkrw','kospi-index']));localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');</script><script src=\"__CATALOG__\"></script><script src=\"__DOCKJS__\"></script><script>window.addEventListener('DOMContentLoaded',()=>{const d=document;const fixture={'us-10y':['5.06%','-0.01%p'],'us-2y':['4.17%','+0.02%p'],'qqq':['661.93','-1.15%'],'spy':['689.45','-1.22%'],'dia':['484.58','+0.55%'],'dollar-index':['98.65','+0.25%'],'usdkrw':['1,329.13','-0.43%'],'kospi-index':['5,246.43','+0.44%'],'kosdaq-index':['1,098.13','+0.67%'],'night-futures':['721.35','-0.68%']};for(const [id,[price,pct]] of Object.entries(fixture)){const c=d.querySelector('[data-central-widget-id=\"'+id+'\"]');const v=c.querySelector(':scope > .central-widget-card__kospi-body strong'), p=c.querySelector(':scope > .central-widget-card__kospi-body .central-widget-card__kospi-change');v.textContent=price;p.textContent=pct;p.classList.add('central-widget-card__kospi-change--'+(pct[0]==='+'?'up':'down'));}const q=d.querySelector('[data-central-widget-id=qqq]');const news=d.createElement('div');news.dataset.marketTags='nasdaq-list';news.className='central-widget-card__market-tags';news.innerHTML='<div class=\"us-board-news-row\"><span class=\"us-board-news-crop\">트럼프·아이젠코트 이란 문제 논의</span><time class=\"us-board-news-time\">16시간전</time></div><div class=\"us-board-news-row\"><span class=\"us-board-news-crop\">백악관 정보 평가 보고서 의회 제출</span><time class=\"us-board-news-time\">18시간전</time></div>';q.append(news);const measures=()=>{let m=[...d.querySelectorAll('[data-market-group-quotes]')].map(g=>({id:g.parentElement.dataset.centralWidgetId,width:g.clientWidth,scroll:g.scrollWidth,height:g.parentElement.clientHeight,titleSize:getComputedStyle(g.querySelector('.gtp-market-group-title')).fontSize,priceSize:getComputedStyle(g.querySelector('.gtp-market-group-values strong')).fontSize,rateSize:getComputedStyle(g.querySelector('.gtp-market-group-values span')).fontSize,cells:[...g.children].map(c=>({name:c.dataset.marketGroupCell,width:Math.round(c.getBoundingClientRect().width),left:Math.round(c.getBoundingClientRect().left)}))}));d.getElementById('metrics').textContent=JSON.stringify(m,null,2)};requestAnimationFrame(()=>requestAnimationFrame(measures));window.addEventListener('resize',measures);});</script></body></html>"
+class Metrics(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.reading=False
+        self.parts=[]
+    def handle_starttag(self, tag, attrs):
+        if tag=="pre" and dict(attrs).get("id")=="metrics": self.reading=True
+    def handle_endtag(self, tag):
+        if tag=="pre": self.reading=False
+    def handle_data(self, data):
+        if self.reading: self.parts.append(data)
+
+def main():
+    chrome=shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+    if not chrome:
+        print("Market group browser test unavailable: no Chrome binary")
+        return
+    html=HTML
+    for key, path in {"THEME":"frontend/theme/theme.css","DOCKCSS":"frontend/shell/center-chat/widget-dock/widget-dock.css","CATALOG":"frontend/widgets/catalog/catalog.js","DOCKJS":"frontend/shell/center-chat/widget-dock/widget-dock.js"}.items():
+        html=html.replace("__"+key+"__", (ROOT/path).as_uri())
+    with tempfile.TemporaryDirectory() as tmp:
+        fixture=Path(tmp)/"fixture.html"
+        fixture.write_text(html,encoding="utf-8")
+        proc=subprocess.run([chrome,"--headless","--no-sandbox","--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--allow-file-access-from-files","--window-size=1920,1080","--virtual-time-budget=3000","--user-data-dir="+tmp+"/profile","--dump-dom",fixture.as_uri()],capture_output=True,text=True,timeout=60,check=True)
+    parser=Metrics()
+    parser.feed(proc.stdout)
+    rows=json.loads("".join(parser.parts))
+    print("Browser geometry:", json.dumps(rows,ensure_ascii=False))
+    assert [r["id"] for r in rows]==["us-10y","qqq","usdkrw","kospi-index"], rows
+    for row in rows:
+        assert row["width"]>0 and row["scroll"]<=row["width"]+1, row
+        assert row["titleSize"]=="21px" and row["priceSize"]=="16px" and row["rateSize"]=="21px", row
+        assert row["height"]==(156 if row["id"]=="qqq" else 86), row
+if __name__=="__main__":
+    main()
