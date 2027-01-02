@@ -16,9 +16,9 @@ with sqlite3.connect(DB.resolve().as_uri()+"?mode=ro",uri=True) as db:
         body="\n\n".join(paragraphs(result))
         rid=hashlib.sha256(("alpaca:"+str(ident)).encode()).hexdigest()[:16]
         category=alpaca_category(result,raw,title,body,result.get("keyword") or "")
-        if result.get("category") in {"수급","정책"} or category in {"수급","정책"} or any(s in title for s in ("AIXTRON","실트로닉","정제동")):
+        if result.get("category") in {"수급","정책","원자재"} or category in {"수급","정책","원자재"} or any(s in title for s in ("AIXTRON","실트로닉","정제동")):
             item=public.get(rid)
             print("FLOW_CHECK="+json.dumps({"id":rid,"title":title,"stored":result.get("category"),"corrected":category,"public":item and item["category"],"tickers":item and item["tickers"],"status":status},ensure_ascii=False))
             if category is None and item is not None: raise SystemExit("invalid flow exported")
-            if category=="정책" and item and item["tickers"]: raise SystemExit("policy stock association leaked")
+            if item and item.get("main_category")!="종목": raise SystemExit("main category not independent")
 print("FLOW_FEED_COUNT="+str(len(public)))

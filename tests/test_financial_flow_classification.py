@@ -45,9 +45,11 @@ def test_public_export_reclassifies_legacy_without_mutating_private_records():
     db.commit()
     before=list(db.execute("SELECT id,result,status FROM news"))
     items={item["title"]:item for item in export.build_feed(dbpath,now)["items"]}
-    assert len(items)==4
-    assert items["미 정부, 정제동 수입 관세 15% 부과"]["category"]=="정책"
+    assert len(items)==5
+    assert items["미 정부, 정제동 수입 관세 15% 부과"]["category"]=="원자재"
     assert items["미 정부, 정제동 수입 관세 15% 부과"]["tickers"]==[]
+    assert items["미 정부, 정제동 수입 관세 15% 부과"]["main_category"]=="종목"
+    assert items["구리 공급 부족 전망"]["category"]=="원자재"
     assert items["제이피모간, AIXTRON 지분 4.99%로 확대"]["category"]=="경영"
     assert items["ARK 인베스트, 팔란티어 지분 축소"]["category"]=="수급"
     assert items["시스코, 보안업체 인수"]["category"]=="인수합병"

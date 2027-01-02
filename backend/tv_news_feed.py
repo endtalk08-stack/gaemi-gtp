@@ -60,6 +60,8 @@ def category_of(row):
     cats = [c for c in PRIORITY if c in row.get("categories", [])]
     base = DEFAULT[cats[0]] if cats else "시장"
     en, ko = row.get("title_en", ""), row.get("title_ko", "")
+    if financial_flow(en or ko):
+        return "수급"
     if base == "종목":
         if en:
             sub = next((n for n, p in news_rules.STOCK_RULES if n in STOCK_SUBS and p.search(en) and (n != "수급" or financial_flow(en))), None)

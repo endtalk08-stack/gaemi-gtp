@@ -3016,3 +3016,16 @@ test('shared latest card identity is reused without altering the news widget tit
  assert.equal(row.querySelector('.gnw-list-subject').textContent,'유가');
  assert.equal(row.querySelector('.gnw-title').textContent,'유가 기사');
 });
+
+
+test('shared middle labels do not change the explicitly stored main category',async t=>{
+ const {root,w}=await widget(t);
+ const now=new Date().toISOString();
+ const row={id:'macro:stock-commodity',source:'개미지티피',main_category:'종목',category:'원자재',title:'구리 수입 관세 기사',body:'구리 관련 기사다.',summary:'구리 관련 기사다.',tickers:['FCX'],issues:['구리 관세'],keyword:'구리 관세',published_at:now,ai:{alpaca:true}};
+ w.GaemiGTPUsMacroNews.newsItems=()=>[row];w.GaemiGTPUsNewsAi.newsItems=()=>[];
+ w.GaemiGTPNewsWidget.setItems([]);
+ root.querySelector('[data-gnw-cat="종목"]').click();root.querySelector('[data-gnw-sub="원자재"]').click();
+ assert.ok(root.querySelector('[data-gnw-open="macro:stock-commodity"]'));
+ root.querySelector('[data-gnw-cat="시장"]').click();root.querySelector('[data-gnw-sub="원자재"]').click();
+ assert.equal(root.querySelector('[data-gnw-open="macro:stock-commodity"]'),null);
+});

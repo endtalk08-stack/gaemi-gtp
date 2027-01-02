@@ -142,7 +142,7 @@ def issues_in(title):
 
 def markets_for(category, title):
     out = list(MARKETS_BY_CATEGORY.get(category, []))
-    if category == "ETF" and not re.search(r"\bbitcoin\b|\bBTC\b|\bether(eum)?\b|\bETH\b|\bcrypto|\bstablecoin|\bSolana\b|\bXRP\b|\bdigital asset", title, re.I):
+    if (category == "ETF" or (category=="수급" and re.search(r"\bETFs?\b",title,re.I))) and not re.search(r"\bbitcoin\b|\bBTC\b|\bether(eum)?\b|\bETH\b|\bcrypto|\bstablecoin|\bSolana\b|\bXRP\b|\bdigital asset", title, re.I):
         out = ["나스닥100", "S&P500"]
     for pattern, name in MARKET_WORDS:
         if name not in out and pattern.search(title):
@@ -236,10 +236,13 @@ def classify(raw_title):
     if tickers:
         category = next(name for name, pattern in STOCK_RULES if pattern.search(title) and (name != "수급" or financial_flow(title)))
     else:
-        for name, pattern in MARKET_RULES:
-            if pattern.search(title):
-                category = name
-                break
+        if financial_flow(title):
+            category = "수급"
+        else:
+            for name, pattern in MARKET_RULES:
+                if pattern.search(title):
+                    category = name
+                    break
     if category is None:
         return None
     # Another country's own affairs (ratings, budgets, central banks) are dropped unless the

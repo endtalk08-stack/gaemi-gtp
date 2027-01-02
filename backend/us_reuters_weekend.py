@@ -6,7 +6,7 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 from backend import us_alpaca_private as p
-from backend.us_alpaca_public_export import FLOW_EVENT, financial_flow
+from backend.us_alpaca_public_export import FLOW_EVENT, financial_flow, MIDDLE_CATEGORIES
 from backend.tv_news_collect import api_key
 from backend.us_alpaca_public_export import taxonomy_metadata, cached_profiles, shared_profiles
 from backend.us_stock_news_scope import canonical_news_symbol, US_NEWS_NAMES
@@ -393,6 +393,9 @@ def classify_reuters(inp):
     headline=p.clean(inp.get("headline"))
     for main,cat,rule in _REUTERS_CATEGORY_RULES:
         if rule.search(headline) and (cat != '수급' or financial_flow(headline,p.clean(inp.get('body')))):
+            if cat=="수급" and re.search(r"(?:ETF|펀드|비트코인|이더리움|가상자산|증시|기관|외국인).{0,45}(?:순\s*(?:유입|유출|매수|매도))",headline,re.I):
+                topic=source_topic(headline)
+                return (topic[0] if topic else "시장"),cat
             if main=="업종":
                 topic=source_topic(headline)
                 if topic:return topic[0],topic[0]
@@ -440,7 +443,7 @@ def valid_content(x):
 
 def valid(x):
     main=x.get("main_category");cat=x.get("category")
-    if main not in MAINS or not (cat in MARKET if main=="시장" else cat in STOCK if main=="종목" else cat==main):return False
+    if main not in MAINS or cat not in set(MIDDLE_CATEGORIES) | {"업종","테마"}:return False
     return valid_content(x)
 
 
