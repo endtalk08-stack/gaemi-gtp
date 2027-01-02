@@ -1,6 +1,7 @@
 import { authorizeEditor } from '../../_lib/editorial-auth.js';
 import { STOCK_TAXONOMY, STOCK_TAXONOMY_VERSION, STOCK_SECTOR_LABELS } from '../../_lib/stock-taxonomy.js';
 import { US_ETF_REGISTRY } from '../../_lib/us-etf-profiles.js';
+import { stockSectorLabels } from '../../_lib/canonical-sector-labels.js';
 import { readStockClassifications } from '../../_lib/news-stock-classification.js';
 
 const key = 'private/broadcast-popular/us.json';
@@ -82,7 +83,7 @@ export async function serveUnitedStatesPopularity({ request, env }, authorize = 
         delete meta.sector;delete meta.themes;
         if(fixed){meta.sector=fixed.sector;meta.themes=[fixed.industry];}
       }
-      return {rank:r.rank,name:r.name,symbol:r.symbol,price:r.price,change_pct:r.change_pct,quote_at:r.quote_at,...meta};
+      return {rank:r.rank,name:r.name,symbol:r.symbol,price:r.price,change_pct:r.change_pct,quote_at:r.quote_at,...meta,...(registry?.sectorLabels(r.symbol)||stockSectorLabels(r.symbol))};
     });
     return reply({ok:true,market:'us',window:'1m',rank_as_of:d.rank_as_of,stale:now-at>180000,items},200);
   } catch { return reply({ok:false},503); }
