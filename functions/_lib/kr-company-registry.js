@@ -1,17 +1,21 @@
 import { STOCK_TAXONOMY_VERSION } from './stock-taxonomy.js';
-const KEY = 'private/broadcast-popular/kr-company-profiles.json';
+const KEY = 'private/broadcast-popular/kr-company-profiles-v2.json';
+const LEGACY_KEY = 'private/broadcast-popular/kr-company-profiles.json';
+const VERSION = 'tv-20270102-11-sector';
+const cache=new WeakMap();
 const CODE = /^[0-9][A-Z0-9]{5}$/;
 const ID = /^[a-z0-9_]{1,60}$/;
 const text = (value, max) => typeof value === 'string' && value.trim() && value.length <= max ? value.trim() : '';
 
 // The existing backend writes labels from the common taxonomy, never from model-generated free text.
 // Read only for public opt-in domestic articles whose static profile is missing.
-export async function readKrCompanyRegistry(env) {
+async function readRegistry(env,key,canonical) {
   try {
-    const obj = await env.DATA_R2.get(KEY);
+    const obj = await env.DATA_R2.get(key);
     if (!obj || obj.size > 2000000) return new Map();
     const data = await obj.json();
-    if (data?.ok !== true || data.taxonomy_version !== STOCK_TAXONOMY_VERSION ||
+    if (data?.ok !== true || data.taxonomy_version !== (canonical?VERSION:STOCK_TAXONOMY_VERSION) ||
+        (canonical && data.schema_version!==2) ||
         !data.items || typeof data.items !== 'object' || Array.isArray(data.items)) return new Map();
     const rows = new Map();
     const ambiguous = new Set();
@@ -35,4 +39,11 @@ export async function readKrCompanyRegistry(env) {
   } catch {
     return new Map();
   }
+}
+
+export async function readKrCompanyRegistry(env) {
+  const binding=env?.DATA_R2;if(!binding||typeof binding.get!=='function')return new Map();
+  const saved=cache.get(binding),now=Date.now();if(saved?.until>now)return saved.value;
+  const value=(async()=>{const canonical=await readRegistry(env,KEY,true);return canonical.size?canonical:readRegistry(env,LEGACY_KEY,false);})();
+  cache.set(binding,{until:now+300000,value});return value;
 }
