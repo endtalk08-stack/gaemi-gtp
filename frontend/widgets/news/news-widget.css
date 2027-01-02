@@ -54,7 +54,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-list-heading { display:block; flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.55; text-align:justify; text-align-last:left; }
 .gnw-list-time { display:inline; margin-inline-end:6px; color:var(--gtp-muted); font-size:15px; line-height:20px; font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; }
 /* Single-line rows share the 32px minimum; longer headlines grow without clipping. */
-.gnw-list-heading .gnw-title { display:inline; min-width:0; white-space:normal; overflow-wrap:anywhere; word-break:normal; }
+.gnw-list-heading .gnw-title { display:inline; min-width:0; white-space:normal; overflow-wrap:anywhere; word-break:normal; color:var(--gtp-muted); font-size:15px; line-height:20px; font-weight:400; }
 .gnw-list-category,.gnw-list-sector,.gnw-list-industry { display:inline; margin-inline-end:6px; font-size:15px; line-height:1.55; overflow-wrap:anywhere; }
 .gnw-list-category { color:#C5A65C; font-weight:500; }
 .gnw-list-sector { color:#177c57; }
