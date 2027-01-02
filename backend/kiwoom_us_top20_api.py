@@ -1007,8 +1007,27 @@ def _refresh_featured_caps(*, now=None, fetch=None, path=None):
     _write_featured_caps(day, caps, done, path)
 
 
+_REGISTERED_MAP_LEGACY_RETRY = 0.0
+
+
 def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
-    source = _get_us_industry_map(view)
+    global _REGISTERED_MAP_LEGACY_RETRY
+    from backend.providers.sector_map_registry import load_registry, us_roster
+    registered = load_registry() if view == "heatmap" else None
+    roster = us_roster(registered) if registered else None
+    # Registered symbols/exchanges/caps have already been verified in the
+    # persisted master. A retired Kiwoom industry-code lookup must not block
+    # the new map or its existing quote subscriptions.
+    if roster and time.monotonic() < _REGISTERED_MAP_LEGACY_RETRY:
+        source = {"ok":True,"items":[],"market":"us","source":"registered-11-sector-v2"}
+    else:
+        try:
+            source = _get_us_industry_map(view)
+        except Exception:
+            if not roster: raise
+            _REGISTERED_MAP_LEGACY_RETRY = time.monotonic() + 300
+            source = {"ok":True,"items":[],"market":"us","source":"registered-11-sector-v2"}
+    registry_only = bool(roster) and not source.get("items")
     limit = 3
     result = dict(source)
     result["items"] = []
@@ -1096,7 +1115,7 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
         return bitcoin_stocks
 
     # Kiwoom's existing 0.22s global call interval still bounds call starts.
-    if view == "heatmap":
+    if view == "heatmap" and not registry_only:
         with ThreadPoolExecutor(max_workers=5) as pool:
             etf_future = pool.submit(_get_us_industry_etf_quotes)
             bitcoin_future = pool.submit(get_bitcoin_stocks)
@@ -1115,18 +1134,37 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
         from backend.kis_broadcast_sector_etfs import snapshot as proxy_snapshot, header_snapshot
         result["proxy_etf_quotes"] = proxy_snapshot()
         result["sector_etf_header"] = header_snapshot()
-    else:
+    elif not registry_only:
         result["items"] = [row for row in map(add_stocks, source.get("items", [])) if row]
+    if registry_only:
+        # Same existing ETF snapshots are independent from catalog metadata.
+        try: result["etf_quotes"]=_get_us_industry_etf_quotes()
+        except Exception: result["etf_quotes"]=[]
+        from backend.kis_broadcast_sector_etfs import snapshot as proxy_snapshot, header_snapshot
+        result["proxy_etf_quotes"]=proxy_snapshot()
+        result["sector_etf_header"]=header_snapshot()
     if view == "heatmap":
-        from backend.providers.sector_map_registry import load_registry, us_roster
-        registered=load_registry()
-        roster=us_roster(registered) if registered else None
         featured = _get_featured_stock_rows(result["items"], resolve_missing=resolve_featured,
                                             **({"wanted_groups":roster} if roster else {}))
         for row in result["items"]:
             if row.get("key") in featured:
                 row["featured_stocks"] = featured[row["key"]]
         if roster:
+            caps = _featured_caps()
+            for group in registered["groups"]:
+                known = {r["symbol"]:r for r in featured.get(group["key"],[])}
+                rows=[]
+                for saved in group["US"]:
+                    symbol=saved["ticker"]
+                    row=known.get(symbol) or {"symbol":symbol,"name":saved["name"],"exchange":saved["exchange"]}
+                    cap=caps.get(symbol) or row.get("market_cap_usd")
+                    if not _valid_cap(cap):
+                        # This is the verified, dated source cap used to select
+                        # the representative; never use it as a trade quote.
+                        cap=saved["market_cap"]
+                        row={**row,"market_cap_source":"registered-selection","market_cap_as_of":registered["as_of"]}
+                    rows.append({**row,"market_cap_usd":cap})
+                featured[group["key"]]=rows
             # Same existing heatmap response/quote pathway; legacy source rows
             # are retained only for old clients until the frontend switches.
             result["broad_sector_version"]="registered-11-sector-v2"
@@ -1225,6 +1263,10 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
 def get_us_industry_stock_symbols():
     """Subscribe the registered heatmap roster plus existing targeted live symbols."""
     _start_featured_cap_refresh()
+    from backend.providers.sector_map_registry import us_roster
+    roster=us_roster()
+    if roster:
+        return {**_TARGETED_LIVE_STOCKS, **{symbol:exchange for group in roster.values() for symbol,exchange in group.items()}}
     result = _get_us_industry_map_with_stocks("heatmap", resolve_featured=True)
     approved = _featured_approved()
     approved.update(_TARGETED_LIVE_STOCKS)
