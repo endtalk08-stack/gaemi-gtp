@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/verify_article_sources_20270102.py","request_id":"verified_article_sources_20270102_0951","timeout":60}
