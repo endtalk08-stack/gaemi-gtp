@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/verify_financial_flow_20270102.py","request_id":"actualflow20270102verify","timeout":45}
+{"operation":"deploy","path":"backend/news_rules.py","target":"backend/news_rules.py"}
