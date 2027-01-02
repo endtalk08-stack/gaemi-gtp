@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/reuters_required_keyword_format_probe_20270102.py",
-  "request_id": "reutersrequiredkw20270102a",
-  "timeout": 80
+  "operation": "deploy",
+  "path": "backend/us_reuters_weekend.py",
+  "target": "backend/us_reuters_weekend.py"
 }
