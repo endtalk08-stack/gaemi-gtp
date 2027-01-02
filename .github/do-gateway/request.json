@@ -1,4 +1,6 @@
 {
-  "operation": "restart",
-  "unit": "gaemigtp-us-reuters-weekend.service"
+  "operation": "run",
+  "path": "ops/do-gateway/investinglive_rss_wire_probe_20270102.py",
+  "request_id": "investinglivewire20270102a",
+  "timeout": 45
 }
