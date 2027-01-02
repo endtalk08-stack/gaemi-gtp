@@ -61,7 +61,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-list-industry { color:#285fbb; }
 .dark .gnw-list-sector { color:#6cc5a0; }
 .dark .gnw-list-industry { color:#80a9ef; }
-.gnw-list-mark { display:inline-flex; width:40px; min-width:40px; max-width:40px; height:18px; align-items:center; justify-content:center; vertical-align:middle; box-sizing:border-box; padding:0 2px; margin-inline-end:4px; border-radius:2px; color:#fff; font-size:10px; font-weight:700; line-height:1; white-space:nowrap; }
+.gnw-list-mark { display:inline-flex; width:40px; min-width:40px; max-width:40px; height:18px; align-items:center; justify-content:center; vertical-align:middle; transform:translateY(-2px); box-sizing:border-box; padding:0 2px; margin-inline-end:4px; border-radius:2px; color:#fff; font-size:10px; font-weight:700; line-height:1; white-space:nowrap; }
 .gnw-replay-selection { display:flex; align-items:center; justify-content:space-between; padding:3px 8px; margin:0 0 4px; color:var(--gtp-muted); font-size:13px; }
 .gnw-replay-selection button { color:var(--gtp-muted); background:transparent; border:0; cursor:pointer; font:inherit; }
 .gnw-list-row .gnw-source { flex:0 1 auto; max-width:32%; text-align:right; }
@@ -273,6 +273,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 @media (min-width:768px) {
   .gnw-list-heading { line-height:24px; }
   .gnw-list-heading .gnw-title { font-size:21px; line-height:24px; }
+  .gnw-list-mark { transform:translateY(-3px); }
 }
 @media (max-width:760px) {
   .gnw-categories { gap:6px; }
