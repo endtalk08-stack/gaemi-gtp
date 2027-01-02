@@ -140,3 +140,8 @@ test('article-specific market labels are validated without changing narration or
  assert.deepEqual(items[0].lines,lines);assert.deepEqual(items[0].keywords,[keyword]);
  assert.deepEqual(items[0].related_classifications,{sectors:['정보기술'],industries:['반도체'],sector_labels:['반도체'],sector_label_provenance:[{label:'반도체',source:'article_analysis',original_label:'반도체'}]});
 });
+
+// Keep the standalone projection fixture in the existing required portable CI suite.
+test('canonical sector projection matches the registered ETF universe and preserves article separation',async()=>{
+ await import('./canonical-sector-labels.test.mjs');
+});
