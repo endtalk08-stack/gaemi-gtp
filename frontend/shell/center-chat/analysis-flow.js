@@ -26,7 +26,7 @@
     }
 
     function quoteIntro(name, change) {
-      if (!Number.isFinite(change)) return [name + ' 키움 실시간 현재가 확인 중', '', ''];
+      if (!Number.isFinite(change)) return [name + ' 실시간 현재가 확인 중', '', ''];
       const pct = (change >= 0 ? '+' : '') + change.toFixed(2) + '%';
       if (change >= 5) return ['오!! ' + name + ' ', pct, ' 상승중이야'];
       if (change >= 0.5) return ['스멀스멀 ', pct, ' 우상향 중이야'];
@@ -631,13 +631,15 @@
             if (secIdx === 0 && String(result?.price_snapshot?.quote_source || '').startsWith('kiwoom-')) {
               formatted = formatted.replace(/^([^\n]+)/, '<span data-kiwoom-intro>$1</span>');
               formatted = formatted.replace(
-                /현재 주가는 \$[\d,.]+ 기록 중!|현재 키움 실시간 시세 수신 대기 중/,
+                /현재 주가는 \$[\d,.]+ 기록 중!|현재 (?:키움 )?실시간 시세 수신 대기 중/,
                 () => '<span data-kiwoom-current>' + (result.price_snapshot.current > 0
                   ? '현재 주가는 $' + Number(result.price_snapshot.current).toLocaleString('en-US',
                       { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' 기록 중!'
-                  : '현재 키움 실시간 시세 수신 대기 중') + '</span>'
+                  : '현재 실시간 시세 수신 대기 중') + '</span>'
               );
             }
+            // Old cached analysis status strings may contain the retired vendor label.
+            formatted = formatted.replace(/키움\s+실시간\s+(?=현재가 확인 중|시세 수신 대기 중|시세를 확인하지 못했어)/g, '실시간 ');
             pEl.innerHTML = formatted;
             if (secIdx === 0) startKiwoomQuoteTimer(stockName, result, requestId, pEl);
 

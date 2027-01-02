@@ -3917,3 +3917,17 @@ test('HTS domestic sample restores the exact thirty displayed stocks and origina
  assert.equal(JSON.parse(readFileSync('backend/data/sector_map_representatives_v2.json','utf8')).groups.length,11);
  dom.window.close();
 });
+
+test('provider branding is absent from public quote status, widget labels and chart tooltips',()=>{
+ const catalog=readFileSync('frontend/widgets/catalog/catalog.js','utf8');
+ const flow=readFileSync('frontend/shell/center-chat/analysis-flow.js','utf8');
+ const dock=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8');
+ const indicators=readFileSync('frontend/widgets/market-indicators/market-indicators-widget.js','utf8');
+ const engine=readFileSync('backend/services/engine.py','utf8');
+ assert.ok(!catalog.includes('키움 최근 1분'));
+ assert.ok(!flow.includes("' 키움 실시간 현재가 확인 중'"));
+ assert.ok(!flow.includes("'현재 키움 실시간 시세 수신 대기 중'"));
+ assert.ok(!dock.includes("'키움 실시간 체결가 차트'"));
+ assert.ok(!indicators.includes("'키움 국내 지수"));
+ assert.ok(!engine.includes('키움 실시간 시세를 확인하지 못했어'));
+});

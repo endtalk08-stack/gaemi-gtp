@@ -2388,7 +2388,7 @@ def analyze_stock(raw_name='SK하이닉스', ticker_symbol_override=None, kr_mar
             intro_ment = f"{raw_name} 뉴스·공시 확인"
         elif current_price <= 0:
             status_emoji, title_word = '⚖️', '시세가 없을까'
-            intro_ment = f"{raw_name} 키움 실시간 시세를 확인하지 못했어"
+            intro_ment = f"{raw_name} 실시간 시세를 확인하지 못했어"
         else:
             status_emoji, title_word, intro_ment = _stock_intro_ment(raw_name, change_pct)
 
