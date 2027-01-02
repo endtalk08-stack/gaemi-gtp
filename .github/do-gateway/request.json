@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/data/industry_taxonomy_v1.json","target":"backend/data/industry_taxonomy_v1.json"}
+{"operation":"deploy","path":"backend/us_macro_news.py","target":"backend/us_macro_news.py"}
