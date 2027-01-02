@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/repair_beincrypto_tomlee_keyword_20270102.py",
-  "request_id": "beinkeywordfix20270102",
-  "timeout": 30
+  "path": "ops/do-gateway/foreign_provider_list_verify_20270102.py",
+  "request_id": "foreigncombinedverify20270102",
+  "timeout": 60
 }
