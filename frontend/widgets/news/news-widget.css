@@ -51,10 +51,25 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-item:hover,.gnw-item:focus-visible { background:var(--gtp-hover); outline:none; }
 /* Only time, title, source and summary are visible on list cards. */
 .gnw-list-row { display:flex; align-items:baseline; justify-content:space-between; gap:16px; min-width:0; width:100%; }
-.gnw-list-heading { display:flex; align-items:baseline; gap:8px; flex:1 1 auto; min-width:0; }
-.gnw-list-time { flex:none; color:var(--gtp-muted); font-size:15px; line-height:20px; font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.gnw-list-heading { display:block; flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.55; }
+.gnw-list-time { display:inline; margin-inline-end:6px; color:var(--gtp-muted); font-size:15px; line-height:20px; font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; }
 /* Single-line rows share the 32px minimum; longer headlines grow without clipping. */
-.gnw-list-heading .gnw-title { display:block; flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; word-break:keep-all; }
+.gnw-list-heading .gnw-title { display:inline; min-width:0; white-space:normal; overflow-wrap:anywhere; word-break:normal; }
+.gnw-list-category,.gnw-list-subject,.gnw-list-sector,.gnw-list-industry { display:inline; margin-inline-end:6px; font-size:15px; line-height:1.55; overflow-wrap:anywhere; }
+.gnw-list-category { color:#C5A65C; font-weight:500; }
+.gnw-list-subject { color:var(--gtp-text); font-weight:600; }
+.gnw-list-sector { color:var(--gtp-muted); }
+.gnw-list-industry { color:var(--gtp-muted); }
+.gnw-list-mark { display:inline-flex; min-width:18px; max-width:36px; height:18px; align-items:center; justify-content:center; vertical-align:middle; box-sizing:border-box; padding:0 3px; margin-inline-end:4px; border-radius:2px; color:#fff; font-size:9px; font-weight:700; line-height:1; white-space:nowrap; }
+.gnw-list-mark--logo { background:transparent; width:18px; padding:0; }
+.gnw-list-mark svg { width:18px; height:18px; }
+.gnw-selectable-row { display:flex; align-items:stretch; min-width:0; width:100%; background:var(--gtp-surface); }
+.gnw-selectable-row .gnw-item { flex:1 1 auto; width:auto; min-width:0; padding-inline-end:6px; }
+.gnw-select-article { flex:0 0 26px; border:0; background:transparent; color:var(--gtp-muted); font-size:15px; cursor:pointer; }
+.gnw-selectable-row.is-selected .gnw-select-article { color:#C5A65C; font-weight:700; }
+.gnw-select-article:disabled { cursor:default; opacity:.55; }
+.gnw-replay-selection { display:flex; align-items:center; justify-content:space-between; padding:3px 8px; margin:0 0 4px; color:var(--gtp-muted); font-size:13px; }
+.gnw-replay-selection button { color:var(--gtp-muted); background:transparent; border:0; cursor:pointer; font:inherit; }
 .gnw-list-row .gnw-source { flex:0 1 auto; max-width:32%; text-align:right; }
 .gnw-meta { display:flex; justify-content:space-between; align-items:center; gap:10px; min-width:0; }
 .gnw-tag { display:inline-flex; align-items:center; height:32px; min-height:32px; box-sizing:border-box; padding:0 7px; background:var(--gtp-hover); color:var(--gtp-text-2); border:0; border-radius:0; font-size:15px; line-height:20px; font-weight:500; white-space:nowrap; }
@@ -159,15 +174,6 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 
 /* Standalone body fallback only; the dock header owns the settings on the main site. */
 .gnw-tabbar:has(> .gnw-broadcast-settings) .gnw-categories { padding-right:52px; box-sizing:border-box; }
-.gnw-taxonomy-filter { margin:0 0 6px; }
-.gnw-taxonomy-filter:has(> [data-gnw-sub]){display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:4px;align-items:stretch}
-.gnw-taxonomy-filter > [data-gnw-sub]{white-space:nowrap;min-width:0;height:32px}
-.gnw-taxonomy-filter select {
-  width:100%; min-width:0; height:32px; box-sizing:border-box; padding:0 9px;
-  border:0; border-radius:0; background:var(--gtp-surface); color:var(--gtp-muted);
-  font:500 13px/20px var(--gtp-font-family); cursor:pointer;
-}
-.gnw-taxonomy-filter select:focus-visible { outline:1px solid var(--gtp-muted); outline-offset:-1px; }
 .gnw-broadcast-settings {
   position:absolute; top:3px; right:2px; z-index:40;
   display:flex; align-items:center; justify-content:center;
