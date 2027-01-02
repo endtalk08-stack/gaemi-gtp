@@ -62,6 +62,8 @@ jobs:
           printf '%s\n' '{"private":true,"dependencies":{"jsdom":"27.2.0"},"overrides":{"@csstools/css-color-parser":"4.2.8"}}' > "$RUNNER_TEMP/widget-validation/package.json"
           npm install --prefix "$RUNNER_TEMP/widget-validation" --no-audit --no-fund
           NODE_PATH="$RUNNER_TEMP/widget-validation/node_modules" node --test tests/test_portable_widgets.cjs tests/test_us_mobile_treemap.cjs tests/test_market_indicators.cjs tests/test_market_tags_rotate.cjs tests/test_workspace_state.cjs tests/test_chat_stock_name_route.cjs tests/test_news_widget_ai_tab.cjs tests/test_news_ai_function.mjs tests/test_news_macro_headlines.mjs tests/test_market_ai_function.mjs tests/test_market_ai_widget.cjs tests/test_schedule_widget.cjs tests/test_schedule_caption.cjs
+      - name: Verify grouped quote geometry in a browser
+        run: python3 tests/test_market_group_browser.py
       - name: Build Pages Functions from repository root
         run: npx --yes wrangler@4.167.0 pages functions build functions --project-directory . --outdir "$RUNNER_TEMP/pages-functions"
       - name: Preserve critical application checks
@@ -94,6 +96,7 @@ jobs:
           python -m py_compile backend/us_market_ai.py backend/us_fed_own_news.py backend/us_econ_calendar.py ops/do-gateway/test_fed_20b_non_speech_20261210.py
           python -m unittest discover -s tests -p 'test_us_fed_own_news.py' -v
           python -m unittest discover -s tests -p 'test_us_market_ai.py' -v
+          python -m unittest discover -s tests -p 'test_kr_market_close_ai.py' -v
           bash -n ops/do-gateway/gaemi-do-gateway
           python -m unittest discover -s tests -p 'test_us_econ_calendar.py' -v
           python -m unittest discover -s tests -p 'test_us_analyst_news.py' -v

@@ -4118,3 +4118,40 @@ test('broadcast sector and popularity use compact content-sized ranks with the s
  assert.match(css,/\.gswr-sector-news-line\{\s*min-height:var\(--gswr-compact-line\);justify-content:space-between/);
  assert.match(css,/\.gswr-sector-news-age\{\s*display:inline;flex:0 0 auto/);
 });
+
+test('broadcast grouped market quotes preserve exactly one adapter and the saved layout',async()=>{
+  const dom=new JSDOM('<html data-broadcast-market-layout><body><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside></body></html>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';w.setInterval=()=>0;
+  const requests=[];w.fetch=async url=>{requests.push(String(url));return {ok:false}};
+  const active=['us-10y','qqq','usdkrw','kospi-index','gold'],places={ 'us-10y':'center',qqq:'center',usdkrw:'right','kospi-index':'right',gold:'center'};
+  w.localStorage.setItem('gaemiGTP_central_widget_dock_broadcast_v2',JSON.stringify(active));
+  w.localStorage.setItem('gaemiGTP_widget_placements_v1',JSON.stringify(places));
+  w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
+  for(const p of ['frontend/widgets/catalog/catalog.js','frontend/shell/center-chat/widget-dock/widget-dock.js'])w.eval(readFileSync(p,'utf8'));
+  const dock=w.GaemiGTPWidgetDock;dock.initialize();
+  const card=id=>d.querySelector('[data-central-widget-id="'+id+'"]');
+  const cells=id=>Array.from(card(id).querySelectorAll('[data-market-group-cell]')).map(n=>n.dataset.marketGroupCell);
+  assert.deepEqual(cells('us-10y'),['us-10y','us-2y']);
+  assert.deepEqual(cells('qqq'),['qqq','spy','dia']);
+  assert.deepEqual(cells('usdkrw'),['dollar-index','usdkrw']);
+  assert.deepEqual(cells('kospi-index'),['kospi-index','kosdaq-index','night-futures']);
+  for(const id of ['us-2y','spy','dia','dollar-index','kosdaq-index','night-futures']){
+    assert.equal(d.querySelectorAll('[data-central-widget-id="'+id+'"]').length,1);
+    assert.equal(card(id).parentElement.hidden,true);assert.equal(dock.isActive(id),true);
+  }
+  assert.deepEqual(Array.from(dock.getActiveIds()),active);
+  assert.equal(card('gold').hasAttribute('data-market-group'),false);
+  const mirrored=id=>d.querySelector('[data-market-group-cell="'+id+'"] .gtp-market-group-values');
+  w.dispatchEvent(new w.CustomEvent('gaemi:qqq-quote',{detail:{quote:{symbol:'QQQ',price:661.93,change_pct:-1.15,received_at_ms:Date.now(),stale:false}}}));
+  w.dispatchEvent(new w.CustomEvent('gaemi:market-etf-quotes',{detail:{items:[{symbol:'SPY',price:660.05,change_pct:0.42,received_at_ms:Date.now(),stale:false},{symbol:'DIA',price:440.50,change_pct:-0.24,received_at_ms:Date.now(),stale:false}]}}));
+  dock.setNightFuturesQuote({price:630.05,change_pct:0.3,received_at_ms:Date.now(),source:'kis:rest-night'});
+  await Promise.resolve();assert.match(mirrored('qqq').textContent,/661.93-1.15%/);
+  assert.match(mirrored('spy').textContent,/660.05\+0.42%/);assert.match(mirrored('night-futures').textContent,/630.05\+0.30%/);
+  dock.setNightFuturesQuote({price:620,change_pct:1,received_at_ms:Date.now(),source:'kis:rest-day'});
+  await Promise.resolve();assert.equal(mirrored('night-futures').textContent,'——');
+  assert.equal(dock.move('qqq','left'),true);assert.equal(card('qqq').parentElement.dataset.portableWidgetSlot,'left');assert.deepEqual(cells('qqq'),['qqq','spy','dia']);
+  assert.equal(dock.add('spy'),true);assert.equal(dock.move('spy','left'),true);assert.equal(card('spy').parentElement.dataset.portableWidgetSlot,'left');
+  dock.remove('qqq');assert.equal(card('qqq'),null);assert.equal(card('dia'),null);assert.equal(card('spy').parentElement.dataset.portableWidgetSlot,'left');
+  assert.equal(requests.filter(x=>x==='/market/us-etf-quotes').length,1,'shared ETF snapshot, not one fetch per group member');
+  dom.window.close();
+});

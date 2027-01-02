@@ -144,7 +144,7 @@
       }
       // The text-only broadcast cards do not need historical candles. Keep
       // the normal chart path intact when returning to standalone widgets.
-      await Promise.all(active.filter(id=>!document.querySelector('[data-market-indicator-widget="'+id+'"]')?.closest('[data-us-industry-market-strip]')).map(history));
+      await Promise.all(active.filter(id=>!document.querySelector('[data-market-indicator-widget="'+id+'"]')?.closest('[data-us-industry-market-strip], [data-market-group], [data-market-group-source]')).map(history));
       active.forEach(paint);
     } catch (_) {
       active.forEach(id => {

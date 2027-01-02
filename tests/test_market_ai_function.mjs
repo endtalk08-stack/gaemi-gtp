@@ -90,7 +90,7 @@ test('domestic opt-in adds fresh index articles without overwriting the US feed'
   } } };
   const us = await (await onRequestGet({ env: binding })).json();
   assert.deepEqual(us.items.map(row => row.asset), ['nasdaq']);
-  assert.equal(keys.includes('news/ai/us/KRMARKET.json'), false);
+  assert.equal(keys.includes('news/ai/us/KRMARKET.json'), true); // FX is read by default
   const context = { env: binding, request: new Request('https://gaemigtp.example/news/ai/us/market?include=kr') };
   const combined = await (await onRequestGet(context)).json();
   assert.deepEqual(combined.items.map(row => row.asset), ['nasdaq', 'kospi', 'kosdaq']);
@@ -128,7 +128,7 @@ test('individual Dow, S&P500, and duplicate SOX close articles are excluded; oth
   const input = {ok:true,items:['nasdaq','sp500','dow','sox','btc','us10y','dxy','gold','wti','usdkrw'].map(row)};
   for (const original of [false,true]) {
     const result = await (await marketFeed({env:env(input)}, original)).json();
-    assert.deepEqual(result.items.map(i=>i.asset), ['nasdaq','btc','us10y','dxy','gold','wti','usdkrw']);
+    assert.deepEqual(result.items.map(i=>i.asset), ['nasdaq','btc','us10y','dxy','gold','wti']);
   }
 });
 
@@ -144,4 +144,23 @@ test('article-specific market labels are validated without changing narration or
 // Keep the standalone projection fixture in the existing required portable CI suite.
 test('canonical sector projection matches the registered ETF universe and preserves article separation',async()=>{
  await import('./canonical-sector-labels.test.mjs');
+});
+
+test('FX-only/default and opt-in Korean views expose verified afternoon FX exactly once and hide legacy US FX',async()=>{
+ const stamp=new Date().toISOString();
+ const item=asset=>({asset,status:'ok',headline:'외국인 매수로 상승',keywords:['외국인 매수로 상승'],lines:['달러 매수세로 상승했다.'],generated_at:stamp});
+ const fx={...item('usdkrw'),quote_session:'seoul_1530_close',session_date:'2027-01-04'};
+ let us=[item('nasdaq'),item('usdkrw')], kr=[item('kospi'),item('usdkrw'),fx];
+ const env={DATA_R2:{get:async key=>key==='news/ai/us/MARKET.json'?(us===null?null:{json:async()=>({ok:true,items:us})}):key==='news/ai/us/KRMARKET.json'?{json:async()=>({ok:true,items:kr})}:null}};
+ let items=(await(await onRequestGet({env})).json()).items;
+ assert.deepEqual(items.map(i=>i.asset),['nasdaq','usdkrw']);
+ assert.equal(items[1].quote_session,'seoul_1530_close');
+ items=(await(await onRequestGet({env,request:new Request('https://example.com/news/ai/us/market?include=kr')})).json()).items;
+ assert.deepEqual(items.map(i=>i.asset),['nasdaq','kospi','usdkrw']);
+ us=null;
+ items=(await(await onRequestGet({env})).json()).items;
+ assert.deepEqual(items.map(i=>i.asset),['usdkrw']);
+ kr=[item('usdkrw')];
+ items=(await(await onRequestGet({env})).json()).items;
+ assert.deepEqual(items,[]);
 });

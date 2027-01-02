@@ -30,6 +30,107 @@
   // untouched so they can return when the market or widget is changed.
   const INDUSTRY_MARKET_IDS = Object.freeze(['nasdaq-futures', 'wti', 'gold', 'dollar-index', 'us-2y', 'us-10y', 'night-futures', 'btc-usd']);
   let industryMarketHost = null, industryMarketQueued = false;
+  // Only the broadcast player groups the quotes. The original cards remain the
+  // sole adapters, so grouping never creates a second subscription or changes
+  // saved positions in the news or recording workspaces.
+  const MARKET_GROUPS = Object.freeze({
+    'us-10y': ['us-10y','us-2y'],
+    qqq: ['qqq','spy','dia'],
+    usdkrw: ['dollar-index','usdkrw'],
+    'kospi-index': ['kospi-index','kosdaq-index','night-futures']
+  });
+  const MARKET_GROUP_NAMES = Object.freeze({
+    'us-10y':'미국 10년물','us-2y':'미국 2년물',qqq:'QQQ',spy:'SPY S&P500',dia:'DIA 다우',
+    'dollar-index':'달러인덱스',usdkrw:'달러/원','kospi-index':'코스피','kosdaq-index':'코스닥','night-futures':'코스피야간'
+  });
+  function marketGroupingEnabled() {
+    return window.GaemiGTPPageMode === 'broadcast' && !onEditorialPage();
+  }
+  function groupedOwner(id) {
+    if (!marketGroupingEnabled() || activeIds.includes(id)) return null;
+    return Object.keys(MARKET_GROUPS).find(owner => activeIds.includes(owner) && owner !== id && MARKET_GROUPS[owner].includes(id)) || null;
+  }
+  function groupedMembers() {
+    return marketGroupingEnabled() ? Object.keys(MARKET_GROUPS).filter(owner=>activeIds.includes(owner)).flatMap(owner=>MARKET_GROUPS[owner]) : [];
+  }
+  const groupObservers = new Map();
+  function syncMarketGroups() {
+    const dock = root();
+    if (!dock) return;
+    let sources = dock.querySelector(':scope > [data-market-group-sources]');
+    const members=groupedMembers();
+    if (members.length && !sources) {
+      sources=document.createElement('div');sources.dataset.marketGroupSources='';sources.hidden=true;dock.append(sources);
+    }
+    for (const [id, card] of cards) {
+      const owner = groupedOwner(id);
+      if (owner && sources) {
+        card.dataset.marketGroupSource=owner;delete card.dataset.industryMarketEmbedded;
+        if(card.parentElement!==sources)sources.append(card);
+      } else if (card.hasAttribute('data-market-group-source')) {
+        delete card.dataset.marketGroupSource;
+        if(activeIds.includes(id)) moveWidget(id,placementFor(id),{restoring:true,preserveWorkspace:true});
+      }
+    }
+    for (const [owner, observer] of groupObservers) {
+      if (!members.includes(owner) || !cards.get(owner)?.isConnected) {observer.disconnect();groupObservers.delete(owner);}
+    }
+    for (const [owner, ids] of Object.entries(MARKET_GROUPS)) {
+      const card=cards.get(owner);
+      if(!card)continue;
+      let group=card.querySelector(':scope > [data-market-group-quotes]');
+      if(!members.includes(owner)) {group?.remove();delete card.dataset.marketGroup;continue;}
+      if(!group) {
+        group=document.createElement('div');group.dataset.marketGroupQuotes='';group.setAttribute('aria-label','시장 시세');
+        card.append(group);
+      }
+      card.dataset.marketGroup=String(ids.length);
+      const old=groupObservers.get(owner);old?.disconnect();
+      const renderGroup=()=>{
+        for (const [i,id] of ids.entries()) {
+          const source=cards.get(id);
+          let cell=group.children[i];
+          if(!cell) {
+            cell=document.createElement('div');cell.className='gtp-market-group-cell';cell.dataset.marketGroupCell=id;
+            cell.innerHTML='<div class="gtp-market-group-title"><span></span><small></small></div><div class="gtp-market-group-values"><strong></strong><span class="central-widget-card__kospi-change"></span></div>';
+            group.append(cell);
+          }
+          const title=cell.querySelector('.gtp-market-group-title span');
+          const status=cell.querySelector('.gtp-market-group-title small');
+          const price=source?.querySelector(':scope > .central-widget-card__kospi-body strong');
+          const change=source?.querySelector(':scope > .central-widget-card__kospi-body .central-widget-card__kospi-change');
+          const statusText=source?.querySelector('[data-treasury-close-status]')?.textContent || '';
+          const currentPrice=price?.textContent||'—',currentChange=change?.textContent||'—';
+          if(title.textContent!==MARKET_GROUP_NAMES[id])title.textContent=MARKET_GROUP_NAMES[id];
+          if(status.textContent!==statusText)status.textContent=statusText;
+          status.hidden=!statusText;
+          const value=cell.querySelector('.gtp-market-group-values strong');
+          const delta=cell.querySelector('.gtp-market-group-values span');
+          if(value.textContent!==currentPrice)value.textContent=currentPrice;
+          if(delta.textContent!==currentChange)delta.textContent=currentChange;
+          for(const dir of ['up','down']) {
+            const cls='central-widget-card__kospi-change--'+dir;
+            if(delta.classList.contains(cls)!==Boolean(change?.classList.contains(cls)))delta.classList.toggle(cls,Boolean(change?.classList.contains(cls)));
+          }
+          cell.title=source?.title||MARKET_GROUP_NAMES[id];
+          if(id==='spy')cell.title='SPY · S&P 500 ETF';
+          if(id==='dia')cell.title='DIA · 다우 ETF';
+        }
+      };
+      renderGroup();
+      if(window.MutationObserver){
+        const observer=new MutationObserver(renderGroup);
+        // Observe exactly the real adapter's fields, never the mirrored group.
+        for(const id of ids){
+          const source=cards.get(id);
+          if(!source)continue;
+          for(const part of source.querySelectorAll(':scope > .central-widget-card__kospi-title,:scope > .central-widget-card__kospi-body'))observer.observe(part,{subtree:true,childList:true,characterData:true,attributes:true});
+          observer.observe(source,{attributes:true,attributeFilter:['title']});
+        }
+        groupObservers.set(owner,observer);
+      }
+    }
+  }
   function embeddedIndustryMarketHost() {
     return industryMarketHost?.isConnected && !industryMarketHost.hidden &&
       window.GaemiGTPPageMode === 'broadcast' && !onEditorialPage() &&
@@ -37,9 +138,9 @@
       ? industryMarketHost : null;
   }
   function isEmbeddedMarket(id) {
-    return Boolean(embeddedIndustryMarketHost() && INDUSTRY_MARKET_IDS.includes(id) && !activeIds.includes(id));
+    return Boolean(embeddedIndustryMarketHost() && INDUSTRY_MARKET_IDS.includes(id) && !activeIds.includes(id) && !groupedOwner(id));
   }
-  function marketWidgetActive(id) { return activeIds.includes(id) || isEmbeddedMarket(id); }
+  function marketWidgetActive(id) { return activeIds.includes(id) || Boolean(groupedOwner(id)) || isEmbeddedMarket(id); }
   // Display-only mirror of an already selected card. There is one canonical quote
   // widget and data subscription; the user's node never leaves its saved slot.
   const industryMarketMirrors = new Map();
@@ -272,7 +373,7 @@
   function moveWidget(id, where, { restoring = false, preserveWorkspace = false, beforeId = null } = {}) {
     // News layout is fixed; only initialization can mount these two cards.
     if (onNewsPage() && (!restoring || where !== newsDefault(id))) return false;
-    if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where) || isEmbeddedMarket(id)) return false;
+    if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where) || isEmbeddedMarket(id) || groupedOwner(id)) return false;
     if (id === 'daily-chart' && !['left', 'right'].includes(where)) return false;
     const card = cards.get(id);
     if (!card) return false;
@@ -853,7 +954,7 @@
     const card = cards.get('night-futures');
     if (!card) return;
     const quote = nightFutures.current;
-    const valid = Number.isFinite(quote?.price) && quote.price > 0;
+    const valid = Number.isFinite(quote?.price) && quote.price > 0 && quote.source !== 'kis:rest-day';
     const receivedAt = Number(quote?.received_at_ms);
     const fresh = valid && quote.connected !== false && Number.isFinite(receivedAt)
       && receivedAt <= Date.now() + 5000 && Date.now() - receivedAt <= 30000;
@@ -863,7 +964,7 @@
     const chart = card.querySelector('.central-widget-card__sparkline');
     if (priceNode) priceNode.textContent = valid
       ? quote.price.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
-    const change = Number.isFinite(quote?.change_pct) ? quote.change_pct : null;
+    const change = valid && Number.isFinite(quote?.change_pct) ? quote.change_pct : null;
     if (changeNode) {
       changeNode.textContent = change === null ? '—' : (change > 0 ? '+' : '') + change.toFixed(2) + '%';
       // The last price keeps its colour after the close, like any closing quote.
@@ -921,7 +1022,7 @@
   }
 
   async function refreshMarketEtfSnapshot() {
-    if (document.hidden || !Object.keys(marketEtfs).some(symbol => activeIds.includes(symbol.toLowerCase()))
+    if (document.hidden || !Object.keys(marketEtfs).some(symbol => marketWidgetActive(symbol.toLowerCase()))
         || Date.now() - marketEtfSnapshotAt < 120000) return;
     marketEtfSnapshotAt = Date.now();
     try {
@@ -1085,7 +1186,7 @@
     if (!dock || !bodyEl) return;
     const staging = document.createElement('div');
     const embeddedHost = embeddedIndustryMarketHost();
-    const renderIds = embeddedHost ? [...new Set([...activeIds, ...INDUSTRY_MARKET_IDS.filter(id => id === 'nasdaq-futures' || catalog()[id])])] : activeIds;
+    const renderIds = [...new Set([...activeIds, ...groupedMembers(), ...(embeddedHost ? INDUSTRY_MARKET_IDS.filter(id => id === 'nasdaq-futures' || catalog()[id]) : [])])];
     staging.innerHTML = renderIds.filter(id => !cards.has(id)).map(id => {
       const meta = catalog()[id];
       if (id === 'rising-sector') return recordingWidgetCardMarkup(id);
@@ -1150,6 +1251,9 @@
           <button type="button" class="central-widget-card__daily-resize" data-daily-chart-resize aria-label="일봉 차트 크기 조절 (방향키 사용 가능)" title="끌어서 가로·세로 크기 조절"></button>
         </article>`;
       }
+      // The formerly retired KOSPI200 night quote is an internal member, not
+      // a separate selectable chart. Actual prices come only from the relay.
+      if(id==='night-futures') return `<article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="night-futures" data-night-futures-widget><div class="central-widget-card__kospi-title"><span>코스피야간</span></div><div class="central-widget-card__kospi-body"><div class="central-widget-card__kospi-copy"><div class="central-widget-card__kospi-row central-widget-card__kospi-market"><strong data-night-futures-price>—</strong><span class="central-widget-card__kospi-change" data-night-futures-change>—</span></div></div></div></article>`;
       if (['dollar-index', 'wti', 'us-2y', 'us-10y', 'sox', 'btc-usd', 'btc-krw','kospi-index','kosdaq-index'].includes(id)) {
         const meta = catalog()[id];
         const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: 'WTI 유가', sox: '반도체 USDT', 'btc-usd': '비트코인 USD', 'btc-krw': 'BTC/KRW', 'kospi-index':'코스피', 'kosdaq-index':'코스닥', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
@@ -1233,7 +1337,8 @@
       if (onEditorialPage()) catalog()[id]?.mount?.(card.querySelector('[data-editorial-widget-mount]'));
       if (onNewsPage()) card.querySelectorAll('[data-schedule-close],[data-watchlist-close]').forEach(control => control.remove());
       addCardActions(card, id);
-      if (embeddedHost && isEmbeddedMarket(id)) {
+      if (groupedOwner(id)) { bodyEl.appendChild(card); }
+      else if (embeddedHost && isEmbeddedMarket(id)) {
         card.dataset.industryMarketEmbedded = 'true';
         embeddedHost.appendChild(card);
       } else {
@@ -1241,6 +1346,7 @@
         moveWidget(id, placementFor(id), { restoring: true, preserveWorkspace });
       }
     }
+    syncMarketGroups();
     // Move the real nodes in their fixed broadcast order, and return selected
     // nodes to their saved standalone placements on the KR tab, fold or close.
     for (const id of activeIds) {
@@ -1253,13 +1359,13 @@
       moveWidget(id, where, { restoring: true, preserveWorkspace: true, beforeId });
     }
     for(const id of [...industryMarketMirrors.keys()]){
-      if(!embeddedHost||!activeIds.includes(id)||!cards.has(id))removeIndustryMarketMirror(id);
+      if(!embeddedHost||(!activeIds.includes(id)&&!groupedOwner(id))||!cards.has(id))removeIndustryMarketMirror(id);
     }
     if (embeddedHost) {
       for (const [index,id] of INDUSTRY_MARKET_IDS.entries()) {
         const card=cards.get(id);
         if(!card)continue;
-        const display=activeIds.includes(id)?industryMarketMirror(id,card):card;
+        const display=activeIds.includes(id)||groupedOwner(id)?industryMarketMirror(id,card):card;
         if(display===card)card.dataset.industryMarketEmbedded='true';
         const before=embeddedHost.children[index]||null;
         if(before!==display)insertWidgetCard(embeddedHost,display,before);
@@ -1284,6 +1390,7 @@
     window.GaemiGTPIndustryWidget?.mount?.();
     window.GaemiGTPRisingSectorWidget?.mount?.(cards.get('rising-sector'));
     if (!onNewsPage()) window.GaemiGTPTradingValueWidget?.mount?.();
+    if (marketWidgetActive('spy') || marketWidgetActive('dia')) void refreshMarketEtfSnapshot();
     if (activeIds.includes('schedule')) window.GaemiGTPSchedule?.render?.();
     if (activeIds.includes('watchlist')) window.GaemiGTPWatchlistWidget?.refresh?.();
     window.dispatchEvent(new CustomEvent('gaemi:widget-change'));
@@ -1297,7 +1404,7 @@
       window.GaemiGTPMarketIndicators?.mount?.();
     }
     for (const symbol of Object.keys(marketEtfs)) {
-      if (activeIds.includes(symbol.toLowerCase())) updateMarketEtfCard(symbol);
+      if (marketWidgetActive(symbol.toLowerCase())) updateMarketEtfCard(symbol);
     }
 
   }

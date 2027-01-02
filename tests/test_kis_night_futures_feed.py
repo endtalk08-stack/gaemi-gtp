@@ -114,7 +114,7 @@ class FrontMonthAndClosingPriceTests(unittest.TestCase):
         self.assertEqual(f(_dt.date(2026, 12, 10)), "A01703")   # expiry day: night session trades March
         self.assertEqual(f(_dt.date(2027, 3, 11)), "A01706")
 
-    def test_last_price_prefers_the_night_session_then_the_day_session(self):
+    def test_last_price_uses_only_the_night_session(self):
         calls = []
 
         def opener(request, timeout):
@@ -126,19 +126,25 @@ class FrontMonthAndClosingPriceTests(unittest.TestCase):
         self.assertEqual(quote, {"symbol": "A01612", "price": 760.05, "change_pct": 0.38, "source": "kis:rest-night"})
         self.assertEqual(len(calls), 1)
 
-    def test_day_session_price_when_the_night_session_has_none(self):
+    def test_missing_night_price_never_falls_back_to_day(self):
+        calls = []
         def opener(request, timeout):
+            calls.append(request.full_url)
             if "FID_COND_MRKT_DIV_CODE=F" in request.full_url:
-                return _Response(_json.dumps({"output1": {"futs_prpr": "757.15", "futs_prdy_ctrt": "4.18"}}).encode())
+                raise AssertionError("must not request the regular session")
             return _Response(_json.dumps({"output1": {"futs_prpr": ""}}).encode())
-        with unittest.mock.patch.object(_feed.time, "sleep"):
-            quote = _feed.fetch_last_price("k", "s", "A01612", opener=opener, token="t")
-        self.assertEqual((quote["price"], quote["source"]), (757.15, "kis:rest-day"))
+        quote = _feed.fetch_last_price("k", "s", "A01612", opener=opener, token="t")
+        self.assertIsNone(quote)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("FID_COND_MRKT_DIV_CODE=CM", calls[0])
 
     def test_last_quote_survives_a_restart(self):
         path = _Path(_tempfile.mkdtemp()) / "last.json"
         self.assertIsNone(_feed.load_last_quote(path))
-        _feed.save_last_quote({"symbol": "A01612", "price": 760.05, "change_pct": 0.38, "secret": "x"}, path)
+        # Reject an old cache file containing the regular session fallback.
+        _feed.save_last_quote({"symbol": "A01612", "price": 757.15, "source": "kis:rest-day"}, path)
+        self.assertIsNone(_feed.load_last_quote(path))
+        _feed.save_last_quote({"symbol": "A01612", "price": 760.05, "change_pct": 0.38, "source": "kis:rest-night", "secret": "x"}, path)
         self.assertEqual(_feed.load_last_quote(path)["price"], 760.05)
         self.assertNotIn("secret", _feed.load_last_quote(path))
 

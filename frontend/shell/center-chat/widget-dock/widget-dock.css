@@ -1353,6 +1353,41 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
    do not repeat the same sector on three extra lines in the compact board. */
 :root[data-broadcast-market-layout] .central-widget-card--rising-sector .gswr-stock-taxonomy{display:none}
 
+
+/* The broadcast owner's four compact multi-market cards. The price adapters
+   stay on their original nodes; only these quote rows are mirrored. Title,
+   signed rate, price, news and card dimensions retain their existing sizes. */
+[data-market-group-sources][hidden]{display:none!important}
+:root[data-broadcast-market-layout] .central-widget-card--kospi[data-market-group]{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:20px 20px 20px;row-gap:0!important;
+}
+:root[data-broadcast-market-layout] .central-widget-card--kospi[data-market-group] > :is(.central-widget-card__kospi-title,.central-widget-card__kospi-body){display:none!important}
+:root[data-broadcast-market-layout] .central-widget-card--kospi[data-market-group] > [data-market-group-quotes]{
+  display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr));grid-column:1/-1;grid-row:1/3;
+  gap:6px;min-width:0;max-width:100%;align-items:start;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+}
+:root[data-broadcast-market-layout] .central-widget-card--kospi[data-market-group="3"] > [data-market-group-quotes]{grid-template-columns:repeat(3,minmax(max-content,1fr))}
+[data-market-group-quotes]::-webkit-scrollbar{display:none}
+.gtp-market-group-cell{text-align:center;min-width:max-content;color:var(--gtp-text);font-weight:var(--gtp-quote-weight,700)}
+.gtp-market-group-cell:first-child{text-align:left}
+.gtp-market-group-cell:last-child{text-align:right}
+.gtp-market-group-title,.gtp-market-group-values{display:flex;align-items:baseline;justify-content:center;gap:4px;height:20px;line-height:20px;white-space:nowrap;font-size:var(--gtp-quote-size,16px);letter-spacing:-.3px}
+.gtp-market-group-cell:first-child :is(.gtp-market-group-title,.gtp-market-group-values){justify-content:flex-start}
+.gtp-market-group-cell:last-child :is(.gtp-market-group-title,.gtp-market-group-values){justify-content:flex-end}
+.gtp-market-group-title small{font-size:11px;color:var(--gtp-faint);font-weight:500}
+.gtp-market-group-values strong{font-size:var(--gtp-quote-size,16px);font-weight:var(--gtp-quote-weight,700)}
+.gtp-market-group-values .central-widget-card__kospi-change{font-variant-numeric:tabular-nums}
+:root[data-broadcast-market-layout] .central-widget-card--kospi[data-market-group] > :is([data-market-tags],[data-qqq-reason]){grid-column:1/-1;grid-row:3}
+@media(min-width:768px){
+  :root[data-broadcast-market-layout] .central-widget-card--kospi[data-market-group]:not(:has(>[data-market-tags="nasdaq-list"])){grid-template-rows:24px 24px 24px!important}
+  .gtp-market-group-title,.gtp-market-group-values{height:24px;line-height:24px}
+  .gtp-market-group-title{font-size:21px}
+  :root[data-broadcast-market-layout] .gtp-market-group-values .central-widget-card__kospi-change{font-size:21px!important;line-height:24px!important}
+  :root[data-broadcast-market-layout] .central-widget-card--kospi[data-market-group] > [data-market-group-quotes]{padding-inline-end:4px}
+  :root[data-broadcast-market-layout] .central-widget-card--kospi[data-market-group="2"][data-central-widget-id="us-10y"] > [data-market-group-quotes]{padding-inline-end:18px}
+}
+
 /* QQQ broadcast market news: keep three or four rows at the bottom of the existing card. */
 :root[data-broadcast-market-layout] #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi[data-central-widget-id="qqq"]:has(> [data-market-tags="nasdaq-list"]){
   height:156px;min-height:156px;grid-template-rows:20px 20px minmax(0,1fr)
