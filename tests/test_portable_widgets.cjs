@@ -4123,7 +4123,7 @@ test('broadcast grouped market quotes preserve exactly one adapter and the saved
   const dom=new JSDOM('<html data-broadcast-market-layout><body><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside></body></html>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';w.setInterval=()=>0;
   const requests=[];w.fetch=async url=>{requests.push(String(url));return {ok:false}};
-  const active=['us-10y','qqq','usdkrw','kospi-index','spy','gold'],places={ 'us-10y':'center',qqq:'center',usdkrw:'right','kospi-index':'right',spy:'left',gold:'center'};
+  const active=['us-10y','qqq','usdkrw','kospi-index','gold'],places={ 'us-10y':'center',qqq:'center',usdkrw:'right','kospi-index':'right',gold:'center'};
   w.localStorage.setItem('gaemiGTP_central_widget_dock_broadcast_v2',JSON.stringify(active));
   w.localStorage.setItem('gaemiGTP_widget_placements_v1',JSON.stringify(places));
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
@@ -4150,6 +4150,7 @@ test('broadcast grouped market quotes preserve exactly one adapter and the saved
   dock.setNightFuturesQuote({price:620,change_pct:1,received_at_ms:Date.now(),source:'kis:rest-day'});
   await Promise.resolve();assert.equal(mirrored('night-futures').textContent,'——');
   assert.equal(dock.move('qqq','left'),true);assert.equal(card('qqq').parentElement.dataset.portableWidgetSlot,'left');assert.deepEqual(cells('qqq'),['qqq','spy','dia']);
+  assert.equal(dock.add('spy'),true);assert.equal(dock.move('spy','left'),true);assert.equal(card('spy').parentElement.dataset.portableWidgetSlot,'left');
   dock.remove('qqq');assert.equal(card('qqq'),null);assert.equal(card('dia'),null);assert.equal(card('spy').parentElement.dataset.portableWidgetSlot,'left');
   assert.equal(requests.filter(x=>x==='/market/us-etf-quotes').length,1,'shared ETF snapshot, not one fetch per group member');
   dom.window.close();

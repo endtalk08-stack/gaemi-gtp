@@ -47,7 +47,7 @@
     return window.GaemiGTPPageMode === 'broadcast' && !onEditorialPage();
   }
   function groupedOwner(id) {
-    if (!marketGroupingEnabled()) return null;
+    if (!marketGroupingEnabled() || activeIds.includes(id)) return null;
     return Object.keys(MARKET_GROUPS).find(owner => activeIds.includes(owner) && owner !== id && MARKET_GROUPS[owner].includes(id)) || null;
   }
   function groupedMembers() {
