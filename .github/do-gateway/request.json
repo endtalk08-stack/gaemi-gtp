@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-us-reuters-weekend.service"}
+{"operation":"run","path":"ops/do-gateway/verify_article_source_registered_20270102.py","request_id":"verify_article_source_registered_20270102_0915_final","timeout":45}
