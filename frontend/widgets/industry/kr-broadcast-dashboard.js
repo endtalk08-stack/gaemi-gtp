@@ -131,6 +131,25 @@
   }
   const registeredLayouts=new WeakMap();
   const krShortNames={373220:'LG엔솔',207940:'삼성바이오',329180:'HD현대중공업',402340:'SK스퀘어', '012450':'한화에어로',105560:'KB금융','034020':'두산에너빌리티',267260:'HD현대일렉트릭','003670':'포스코퓨처엠','010120':'LS일렉트릭','018260':'삼성SDS','005490':'포스코홀딩스',316140:'우리금융',138040:'메리츠금융','035420':'네이버'};
+  // The HTS presentation includes combined groups that have no matching
+  // official sector index. Use the displayed members' cap-weighted return
+  // from the existing fixed quote payload, never an unrelated ETF or a new request.
+  function updatePresentationHeading(row,quotes){
+    let total=0,weighted=0,complete=true;
+    for(const stock of row.stocks){
+      const rate=quotes?.[stock.id]?.change_pct,cap=stock.cap;
+      if(!finite(rate)||!finite(cap)||cap<=0){complete=false;break;}
+      total+=cap;weighted+=cap*rate;
+    }
+    const value=complete&&total>0?weighted/total:null;
+    const label=row.head.querySelector('.krbd-group-label'),rate=row.head.querySelector('.krbd-group-rate');
+    if(!label||!rate)return false;
+    const next=fmt(value),changed=rate.textContent!==next;
+    rate.textContent=next;
+    row.head.title=row.label+' · 표시 종목 시가총액 가중 등락률'+(finite(value)?' '+next:' (시세 미확인)');
+    color(row.head,value,true);
+    return changed;
+  }
   function registeredCenter(center,selected,quotes,htsPresentation=false){
     const layout=window.GaemiGTPRegisteredSectorLayout;
     if(!layout||(!htsPresentation&&selected.length!==11)||(htsPresentation&&selected.length!==10)||!selected.every(g=>g[3].every(s=>finite(s[3])&&s[3]>0)))return false;
@@ -142,6 +161,11 @@
       const group=el('section','krbd-group'),head=el('header','krbd-group-head',htsPresentation?row.label:shortSector(row.label)),grid=el('div','krbd-stock-grid');
       head.title=row.label;group.title=row.label;group.dataset.sectorName=row.label;
       row.element=group;row.grid=grid;row.head=head;
+      if(htsPresentation){
+        head.replaceChildren(el('span','krbd-group-label',row.label),document.createTextNode(' '),el('span','krbd-group-rate'));
+        head.querySelector('.krbd-group-rate').style.marginLeft='.3em';
+        updatePresentationHeading(row,quotes);
+      }
       for(const stock of row.stocks){
         const t=tile(stock.label,quotes?.[stock.id]?.change_pct,null,stock.id);t.title=stock.fullName+' · '+stock.id+' · '+fmt(quotes[stock.id]?.change_pct);stock.element=t;
         grid.append(t);
@@ -323,6 +347,8 @@
       rate.classList.add('krbd-rate-float');
       color(t,q.change_pct);
     }
+    const center=root.querySelector('.krbd-cap-center[data-hts-cap-map="true"]');
+    if(center)for(const row of registeredLayouts.get(center)||[])refit=updatePresentationHeading(row,data.fixed_quotes)||refit;
     if(refit)fit(root);
     return true;
   }

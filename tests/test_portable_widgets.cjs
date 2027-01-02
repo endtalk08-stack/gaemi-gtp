@@ -3912,7 +3912,7 @@ test('HTS domestic sample restores the exact thirty displayed stocks and origina
  assert.equal(root.querySelectorAll('.krbd-cap-center .krbd-group').length,10);
  const actual=[...root.querySelectorAll('.krbd-cap-center [data-quote-id]')].map(x=>x.dataset.quoteId).sort();
  assert.deepEqual(actual,wanted);
- assert.deepEqual([...root.querySelectorAll('.krbd-cap-center .krbd-group-head')].map(x=>x.textContent).sort(),sample.groups.map(g=>g.label).sort());
+ assert.deepEqual([...root.querySelectorAll('.krbd-cap-center .krbd-group-head')].map(x=>x.querySelector('.krbd-group-label').textContent).sort(),sample.groups.map(g=>g.label).sort());
  assert.ok([...root.querySelectorAll('.krbd-cap-center .krbd-rate')].every(x=>x.textContent==='—'));
  assert.equal(JSON.parse(readFileSync('backend/data/sector_map_representatives_v2.json','utf8')).groups.length,11);
  dom.window.close();
@@ -3948,8 +3948,36 @@ test('narrow HTS domestic presentation uses four cap-weighted bands and retains 
  assert.deepEqual([...new Set([...root.querySelectorAll('.krbd-cap-center .krbd-group')].map(x=>x.dataset.htsBand))].sort(),['1','2','3','4']);
  const actual=[...root.querySelectorAll('.krbd-cap-center [data-quote-id]')].map(x=>x.dataset.quoteId).sort();
  assert.deepEqual(actual,wanted);
- assert.deepEqual([...root.querySelectorAll('.krbd-cap-center .krbd-group-head')].map(x=>x.textContent).sort(),sample.groups.map(g=>g.label).sort());
+ assert.deepEqual([...root.querySelectorAll('.krbd-cap-center .krbd-group-head')].map(x=>x.querySelector('.krbd-group-label').textContent).sort(),sample.groups.map(g=>g.label).sort());
  assert.ok([...root.querySelectorAll('.krbd-cap-center .krbd-rate')].every(x=>x.textContent==='—'));
  assert.equal(JSON.parse(readFileSync('backend/data/sector_map_representatives_v2.json','utf8')).groups.length,11);
  dom.window.close();
+});
+
+
+test('domestic HTS map headers use all existing cap-weighted quotes and live color updates',()=>{
+ const sample=JSON.parse(readFileSync('backend/data/kr_hts_cap30_presentation_20270102.json','utf8'));
+ const dom=new JSDOM('<main><div id="map"></div></main>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+ const w=dom.window;
+ try{
+ w.eval(readFileSync('frontend/widgets/industry/registered-sector-layout.js','utf8'));
+ w.eval(readFileSync('frontend/widgets/industry/kr-broadcast-dashboard.js','utf8'));
+ const root=w.document.querySelector('#map'),data={fixed_selection_view:sample.view,fixed_groups:sample.groups,fixed_quotes:{}};
+ const group=sample.groups[0];
+ for(const g of sample.groups)for(const s of g.stocks)data.fixed_quotes[s.ticker]={change_pct:2};
+ data.fixed_quotes[group.stocks[0].ticker].change_pct=4;
+ w.GaemiGTPKrBroadcastDashboard.paint(root,data,true);
+ const h=root.querySelector('[data-sector-name="'+group.label+'"] .krbd-group-head');
+ const expected=group.stocks.reduce((a,s)=>a+s.market_cap*data.fixed_quotes[s.ticker].change_pct,0)/group.stocks.reduce((a,s)=>a+s.market_cap,0);
+ assert.equal(h.querySelector('.krbd-group-rate').textContent,'+'+expected.toFixed(2)+'%');
+ const positive=h.style.backgroundColor;
+ for(const s of group.stocks)data.fixed_quotes[s.ticker]={change_pct:-3};
+ assert.equal(w.GaemiGTPKrBroadcastDashboard.updateFixedQuotes(root,data),true);
+ assert.equal(h.querySelector('.krbd-group-rate').textContent,'-3.00%');
+ assert.notEqual(h.style.backgroundColor,positive);
+ delete data.fixed_quotes[group.stocks[0].ticker];
+ assert.equal(w.GaemiGTPKrBroadcastDashboard.updateFixedQuotes(root,data),true);
+ assert.equal(h.querySelector('.krbd-group-rate').textContent,'—');
+ assert.equal(root.querySelectorAll('.krbd-stock-grid [data-quote-id]').length,30);
+ }finally{dom.window.close();}
 });
