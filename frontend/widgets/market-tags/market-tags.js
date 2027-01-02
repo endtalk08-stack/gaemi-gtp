@@ -167,7 +167,7 @@
   }
 
   // Market AI keywords (backend/us_market_ai.py -> /news/ai/us/market): same one-line rolling tags.
-  const AI_CARDS = { krclose: 'night-futures', usclose: ['qqq','spy','dia'], kospi: ['night-futures','kospi-index'], kosdaq: 'kosdaq-index', nasdaq: 'qqq', sp500: 'spy', dow: 'dia', sox: 'sox', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
+  const AI_CARDS = { krclose: ['night-futures','kospi-index'], usclose: ['qqq','spy','dia'], kospi: ['night-futures','kospi-index'], kosdaq: 'kosdaq-index', nasdaq: 'qqq', sp500: 'spy', dow: 'dia', sox: 'sox', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
   function aiTagsByCard(items, now = Date.now()) {
     const out = {};
     for (const item of Array.isArray(items) ? items : []) {
@@ -283,11 +283,12 @@
   function paint() {
     document.querySelectorAll('.central-widget-card--kospi[data-central-widget-id],.central-widget-card--kospi[data-us-board-market-id]').forEach(card => {
       const id = card.dataset.centralWidgetId || card.dataset.usBoardMarketId;
-      let line = card.querySelector('[data-market-tags]');
+      let line = card.querySelector(':scope > [data-market-tags]');
+      if(card.hasAttribute('data-market-group-source')) {line?.remove();return;}
       // Nasdaq futures and QQQ share the same saved market news, not new requests.
       const newsId=id==='nasdaq-futures'?'qqq':id;
-      const tags = [...(macro[newsId] || []), ...(remarks[newsId] || []),
-        ...(bitcoinCard(newsId) && bitcoinThemeOnly ? [] : (ai[newsId] || []))];
+      const relatedIds=card.hasAttribute('data-market-group') && id==='usdkrw' ? ['dollar-index','usdkrw'] : card.hasAttribute('data-market-group') && id==='kospi-index' ? ['kospi-index','kosdaq-index','night-futures'] : [newsId];
+      const tags=relatedIds.flatMap(key=>[...(macro[key]||[]),...(remarks[key]||[]),...(bitcoinCard(key)&&bitcoinThemeOnly?[]:(ai[key]||[]))]);
       const latest = latestOnly();
       const board=Boolean(latest&&card.closest('.industry-sector-us-board')&&['nasdaq-futures','btc-usd','wti'].includes(id));
       const nasdaq=id==='nasdaq-futures';

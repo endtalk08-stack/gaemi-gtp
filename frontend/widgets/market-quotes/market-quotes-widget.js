@@ -117,7 +117,7 @@
         paint('gold');
       }
       const jobs = [];
-      if (hasFx && fx > 0) jobs.push(history('usdkrw', 'USDKRW', fx));
+      if (hasFx && fx > 0 && !document.querySelector('[data-market-quote-widget="usdkrw"]')?.closest('[data-market-group], [data-market-group-source]')) jobs.push(history('usdkrw', 'USDKRW', fx));
       // Embedded broadcast is text-only; the standalone gold chart still loads candles.
       if (hasGold && fx > 0 && !document.querySelector('[data-market-quote-widget="gold"]')?.closest('[data-us-industry-market-strip]')) jobs.push(history('gold', 'XAUUSD', fx));
       await Promise.all(jobs);
